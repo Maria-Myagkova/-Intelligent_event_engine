@@ -50,6 +50,24 @@ services:
     volumes: ["uploads:/app/data/uploads"]
     depends_on:
       migrate: {condition: service_completed_successfully}
+  ingestion:
+    build: .
+    command: ["python", "-m", "app.ingestion.runner"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://radar:radar@db:5432/radar
+      SOURCE_DATA_DIR: /app/data/sources
+      SOURCE_REGISTRY_MAX_FILES: ${SOURCE_REGISTRY_MAX_FILES:-0}
+      SOURCE_EIS_REGION: ${SOURCE_EIS_REGION:-67}
+      SOURCE_EIS_QUERY: ${SOURCE_EIS_QUERY:-}
+      SOURCE_EIS_PAGES: ${SOURCE_EIS_PAGES:-8}
+      SOURCE_EIS_LOOKBACK_DAYS: ${SOURCE_EIS_LOOKBACK_DAYS:-30}
+      SOURCE_VACANCY_REGION: ${SOURCE_VACANCY_REGION:-6700000000000}
+      SOURCE_VACANCY_PAGES: ${SOURCE_VACANCY_PAGES:-20}
+      SOURCE_RIA_ARTICLE_TEXT: ${SOURCE_RIA_ARTICLE_TEXT:-false}
+    volumes: ["source_data:/app/data/sources"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
   frontend:
     build: ./frontend
     ports: ["127.0.0.1:5173:80"]
@@ -57,3 +75,4 @@ services:
 volumes:
   postgres_data:
   uploads:
+  source_data:

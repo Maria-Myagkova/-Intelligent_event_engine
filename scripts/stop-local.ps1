@@ -11,4 +11,4 @@ foreach ($record in $records) {
     }
 }
 Remove-Item -LiteralPath $processFile
-Write-Host 'Local API, worker and frontend stopped. PostgreSQL data and container retained.'
+Write-Host 'Local API, worker, ingestion and frontend stopped. PostgreSQL data and container retained.'
