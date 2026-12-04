@@ -1,6 +1,7 @@
 import io
 import json
 import os
+from csv import DictReader
 from datetime import date
 from uuid import uuid4
 from zipfile import ZipFile
@@ -17,6 +18,7 @@ from app.config import Settings, settings
 from app.db import Base, get_db
 from app.ingestion import runner
 from app.ingestion.feeds import address_key, contracts
+from app.ingestion.ml_export import export_features
 from app.llm import OpenAICompatibleClient
 from app.main import app
 from app.models import Document, Event, SourceRecord, SourceState
@@ -221,3 +223,20 @@ def test_sources_to_postgres_and_deepseek(postgres, monkeypatch, tmp_path):
         assert (tmp_path / row.raw['original_file']).read_bytes() == approved.read_bytes()
         assert db.get(Document, row.document_id).status == 'queued'
         assert db.scalar(select(func.count()).select_from(SourceRecord).where(SourceRecord.kind == 'contract_text')) == 1
+
+    # A snapshot dated November 1 was only published on November 25.
+    export = tmp_path / 'risk_features.csv'
+    with Session(postgres) as db:
+        with pytest.raises(ValueError, match='нет среза реестра МСП'):
+            export_features(db, date(2026, 11, 9), export)
+        assert not export.exists()
+        assert export_features(db, date(2026, 11, 24), export) == 1
+        before, = DictReader(io.StringIO(export.read_text(encoding='utf-8')))
+        assert before['inn'] == INN and before['okved_main'] == '56.10'
+        assert before['tax_debt_rub'] == '100.00' and before['debt_published_on'] == '2026-10-25'
+        assert before['previous_tax_debt_rub'] == before['tax_debt_delta_rub'] == ''
+
+        assert export_features(db, date(2026, 11, 25), export) == 1
+        after, = DictReader(io.StringIO(export.read_text(encoding='utf-8')))
+        assert after['tax_debt_rub'] == '7140.43' and after['debt_published_on'] == '2026-11-25'
+        assert after['previous_tax_debt_rub'] == '100.00' and after['tax_debt_delta_rub'] == '7040.43'
