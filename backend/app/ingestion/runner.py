@@ -13,6 +13,7 @@ from ..config import settings
 from ..db import engine
 from ..documents import MAX_BYTES, normalize, parse_file
 from ..models import SourceRecord, SourceState, utcnow
+from .corpmsp import CORP_MSP, load_corp_msp
 from .feeds import (
     ERVK, EIS_API, RIA_RSS, VACANCIES_API, Notice, load_contracts, load_ria, load_vacancies, manual_notice, web_url,
 )
@@ -27,6 +28,7 @@ SOURCES = {
     'eis': (3600, EIS_API),
     'trudvsem': (3600, VACANCIES_API),
     'ria': (1800, RIA_RSS),
+    'corp_msp': (1800, CORP_MSP),
     'ervk': (0, ERVK),
 }
 
@@ -45,6 +47,8 @@ def collect(db, client, source, state, now):
         return load_vacancies(db, client, settings, checkpoint, initial, now)
     if source == 'ria':
         return load_ria(db, client, settings, checkpoint, initial)
+    if source == 'corp_msp':
+        return load_corp_msp(db, client, settings, checkpoint, initial, now)
     raise ValueError(f'Source {source} requires a manual import')
 
 
@@ -192,7 +196,7 @@ def main():
         return int(import_notice(args.file) != 'ok')
     if args.command == 'import-text':
         return int(import_text(args.source, args.file, args.url, args.external_id) != 'ok')
-    enabled = [s.strip() for s in settings.source_enabled.split(',') if s.strip()]
+    enabled = list(dict.fromkeys(s.strip() for s in settings.source_enabled.split(',') if s.strip()))
     selected = (args.sources or enabled) if args.command == 'once' else enabled
     if any(source not in automatic for source in selected):
         parser.error(f'Automatic sources: {", ".join(automatic)}')

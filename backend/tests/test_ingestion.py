@@ -1,7 +1,7 @@
 import io
 import json
 import os
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -71,6 +71,65 @@ def test_source_configuration_rejects_unknown_source():
         Settings(_env_file=None, source_enabled='not-a-source')
 
 
+def test_press_release_import_is_automatic_and_preserves_citation(postgres, monkeypatch, tmp_path):
+    from app.ingestion.corpmsp import CORP_MSP
+    monkeypatch.setattr(settings, 'source_data_dir', str(tmp_path))
+    release_url = CORP_MSP + 'novyy-tsekh/'
+    title = 'Завод открывает цех'
+    body = 'ООО «Пример» планирует открыть цех в Рыбинске.'
+    request_urls = []
+
+    def origin(request):
+        request_urls.append(str(request.url))
+        if str(request.url) == CORP_MSP:
+            return httpx.Response(200, text=f'<a href="{release_url}">Релиз</a>'
+                f'<a href="{release_url}?ref=duplicate">Релиз</a><a href="https://example.org/other/">Чужой сайт</a>')
+        assert str(request.url) == release_url
+        return httpx.Response(200, text=f'<div class="page-head__text"><h1>{title}</h1><p>04.12.2026</p></div>'
+            f'<div class="text-news"><p>{body}</p><script>Исключить из сохранённого текста</script></div>')
+
+    with httpx.Client(transport=httpx.MockTransport(origin)) as client:
+        assert runner.poll(['corp_msp'], force=True, client=client) == {'corp_msp': 'ok'}
+        assert runner.poll(['corp_msp'], force=True, client=client) == {'corp_msp': 'ok'}
+    assert request_urls == [CORP_MSP, release_url, CORP_MSP]
+    with Session(postgres) as db:
+        doc = db.scalars(select(Document)).one()
+        record = db.scalars(select(SourceRecord)).one()
+        assert doc.status == 'queued' and doc.text == body
+        assert record.document_id == doc.id and record.source_url == release_url
+        assert str(record.published_at.astimezone(timezone(timedelta(hours=3))).date()) == '2026-12-04'
+        assert (tmp_path / record.raw['original_file']).is_file()
+
+
+def test_worker_pauses_queue_after_rate_limit_and_resumes(postgres, monkeypatch):
+    now = datetime(2026, 12, 5, 8, tzinfo=timezone.utc)
+    monkeypatch.setattr(worker, 'utcnow', lambda: now)
+    with Session(postgres) as db, db.begin():
+        for index in range(2):
+            db.add(Document(title=f'Case {index}', text='Тестовый текст документа', content_hash=str(index) * 64,
+                            observed_at=now + timedelta(seconds=index)))
+
+    def rate_limit(*args, **kwargs):
+        request = httpx.Request('POST', 'https://example.org/chat/completions')
+        response = httpx.Response(429, request=request, headers={'Retry-After': '90'})
+        raise httpx.HTTPStatusError('Rate limited', request=request, response=response)
+
+    monkeypatch.setattr(worker, 'extract', rate_limit)
+    assert worker.process_one()
+    assert not worker.process_one()
+    with Session(postgres) as db:
+        rows = db.scalars(select(Document).order_by(Document.observed_at)).all()
+        assert [row.attempts for row in rows] == [1, 0]
+        assert rows[0].retry_at == now + timedelta(seconds=90)
+    now += timedelta(seconds=90)
+    monkeypatch.setattr(worker, 'extract', lambda *args, **kwargs:
+        ([], {'chunk_errors': [], 'input_tokens': 0, 'output_tokens': 0}))
+    assert worker.process_one()
+    with Session(postgres) as db:
+        row = db.scalars(select(Document).order_by(Document.observed_at)).first()
+        assert row.status == 'done' and row.retry_at is None and row.attempts == 2
+
+
 def archive(xml):
     memory = io.BytesIO()
     with ZipFile(memory, 'w') as bundle:
@@ -105,6 +164,7 @@ def postgres(monkeypatch):
     monkeypatch.setattr(runner, 'engine', engine)
     monkeypatch.setattr(runner, 'SOURCE_LOCK_BASE', int(schema[-12:], 16))
     monkeypatch.setattr(worker, 'SessionLocal', factory)
+    monkeypatch.setattr(worker, 'WORKER_LOCK_ID', int(schema[-12:], 16))
     try:
         yield engine
     finally:
@@ -164,7 +224,7 @@ def test_sources_to_postgres_and_deepseek(postgres, monkeypatch, tmp_path):
             start = request.url.params['modifiedFrom']
             items = [{'vacancy': vacancy}] if start < '2026-12-04T10:00:00Z' else []
             return httpx.Response(200, json={'status': '200', 'meta': {'total': len(items), 'limit': 100},
-                                             'results': {'vacancies': items}})
+                                             'results': {'vacancies': items} if items else {}})
         if host == 'ria.ru':
             if filename == 'test.html':
                 return httpx.Response(200, text=f'<div class="article__text">{BODY}</div>')
@@ -220,18 +280,24 @@ def test_sources_to_postgres_and_deepseek(postgres, monkeypatch, tmp_path):
         debt_row = next(row for row in rows if row['source_id'] == 'fns_debt')
         assert debt_row['facts']['change_kopecks'] == 704043
         assert debt_row['source_as_of'] == '2026-11-01'
+        assert debt_row['observed_event_type'] == 'tax_debt'
         assert debt_row['company_resolution']['status'] == 'resolved'
         contract = next(row for row in rows if row['source_id'] == 'eis')
         assert contract['inn'] == INN and contract['initial_snapshot']
         assert contract['document_id'] is None
+        assert contract['observed_event_type'] == 'contract_signed'
         vacancy = next(row for row in rows if row['source_id'] == 'trudvsem')
         detail = api.get('/api/v1/source-records/' + vacancy['id']).json()
         assert detail['facts']['created_on'] == '2026-11-19' and 'email' not in detail['raw']['company']
+        assert detail['observed_event_type'] == 'vacancy_observed'
         assert api.get('/api/v1/sources/ervk/lookup', params={'city': 'Москва', 'address': 'пр-т Мира 119с518'}).json()['status'] == 'matched'
         assert api.get('/api/v1/sources/ervk/lookup', params={'city': 'Москва', 'address': 'пр-т Мира 119с18'}).json()['status'] == 'not_found'
         statuses = api.get('/api/v1/sources/status').json()
         assert next(row for row in statuses if row['id'] == 'eis')['status'] == 'error'
-        assert api.get('/api/v1/events').json()['total'] == 1
+        result = api.get('/api/v1/events', params={'source_id': 'ria'}).json()
+        assert result['total'] == 1 and result['items'][0]['source_url'] == NEWS_URL
+        assert result['items'][0]['source_records'][0]['source_url'] == NEWS_URL
+        assert api.get('/api/v1/events', params={'source_id': 'eis'}).json()['total'] == 0
     failed.clear()
     with httpx.Client(transport=httpx.MockTransport(public)) as public_client:
         assert runner.poll(['eis'], force=True, client=public_client)['eis'] == 'ok'

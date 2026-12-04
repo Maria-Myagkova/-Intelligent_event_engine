@@ -135,16 +135,21 @@ def procurement_notice(tender, fetch_url):
             links.append({'url': target, 'name': link.get('name'), 'kind': link.get('doc_kind_code'),
                           'kind_name': link.get('doc_kind_name')})
     title = tender.get('title') or 'Извещение о закупке'
+    try:
+        published = parse_datetime(tender.get('source_published_at'))
+    except (TypeError, ValueError):
+        published = None
     facts = {'purchase_number': purchase, 'customer_inn': tender.get('customer_inn'),
              'customer_name': tender.get('customer_name'), 'supplier_inn': None,
              'notice_price': money(tender.get('price')), 'currency': tender.get('currency'),
              'notice_state': tender.get('status'), 'law': tender.get('legal_regime'),
              'document_links': links, 'contract_details_available': False,
-             'attribution': tender.get('attribution')}
+             'attribution': tender.get('attribution'), 'native_version': tender.get('source_version'),
+             'source_published_at': published.isoformat() if published else None}
     return Incoming(external_id='notice:' + purchase, kind='procurement_notice', title=title,
         text=f'Извещение о закупке {purchase}. {title}. Заказчик: {tender.get("customer_name") or "не указан"}. '
              'Сведения о подписанном контракте и поставщике в ответе API отсутствуют.',
-        source_url=url, fetch_url=fetch_url, mime_type='application/json', facts=facts,
+        source_url=url, fetch_url=fetch_url, mime_type='application/json', facts=facts, published_at=published,
         raw={k: tender.get(k) for k in ['purchase_number', 'source_version', 'source_published_at',
             'title', 'customer_inn', 'customer_name', 'price', 'currency', 'links', 'attribution']})
 
@@ -216,19 +221,26 @@ def vacancy_record(item, fetch_url):
         'vacancy_id': vacancy_id, 'job_title': job, 'company_name': employer, 'company_ogrn': company.get('ogrn'),
         'work_region': card.get('region'), 'work_places': card.get('work_places'),
         'created_on': created.isoformat() if created else None,
+        'publication_date_precision': 'day' if created else None,
         'modified_at': modified.isoformat() if modified else None,
+        'responsibilities': card.get('duty'), 'qualification': card.get('qualification'),
+        'industry': card.get('category'), 'employment': card.get('employment'),
+        'schedule': card.get('schedule'), 'salary_min': card.get('salary_min'),
+        'salary_max': card.get('salary_max'),
         'evidence': {'employer': 'vacancy/company/inn', 'created_on': 'vacancy/creation-date',
                      'modified_at': 'vacancy/date_modify'},
     }
     raw = {key: card.get(key) for key in (
         'id', 'creation-date', 'date_modify', 'job-name', 'region', 'work_places', 'vac_url', 'source',
+        'duty', 'qualification', 'category', 'employment', 'schedule', 'salary_min', 'salary_max',
     )}
     raw['company'] = company_fields
     return Incoming(
         external_id=vacancy_id, kind='vacancy_observed', title=job,
         text=f'Вакансия «{job}». Работодатель: {employer or "не указан"}. Дата создания: {created or "не указана"}.',
         source_url=source_url, fetch_url=fetch_url, mime_type='application/json', facts=facts, raw=raw,
-        inn=inn,
+        inn=inn, published_at=datetime.combine(created, datetime.min.time(),
+            tzinfo=timezone(timedelta(hours=3))) if created else None,
     )
 
 
@@ -256,7 +268,10 @@ def load_vacancies(db, client, settings, checkpoint, initial_snapshot, now):
         body = response.json()
         if body.get('status') not in (200, '200'):
             raise ValueError('Vacancies API returned an unsuccessful status')
-        items = body['results']['vacancies']
+        total = int(body['meta']['total'])
+        items = body['results'].get('vacancies', [] if total == 0 else None)
+        if not isinstance(items, list):
+            raise ValueError('Vacancies API did not return a list for a nonempty window')
         for item in items:
             try:
                 record = vacancy_record(item, str(response.url))
@@ -270,7 +285,7 @@ def load_vacancies(db, client, settings, checkpoint, initial_snapshot, now):
             count += 1
         offset += 1
         limit = int(body['meta'].get('limit') or 100)
-        if not items or offset * limit >= int(body['meta']['total']):
+        if not items or offset * limit >= total:
             complete = True
             break
     marker = {'region': settings.source_vacancy_region}
@@ -283,19 +298,20 @@ def load_vacancies(db, client, settings, checkpoint, initial_snapshot, now):
 
 
 class ArticleBody(HTMLParser):
-    def __init__(self):
+    def __init__(self, container='article__text'):
         super().__init__(convert_charrefs=True)
+        self.container = container
         self.depth = 0
         self.hidden = 0
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
         classes = (dict(attrs).get('class') or '').split()
-        if tag == 'div' and (self.depth or 'article__text' in classes):
+        if tag == 'div' and (self.depth or self.container in classes):
             self.depth += 1
         if tag in {'script', 'style'}:
             self.hidden += 1
-        if self.depth and not self.hidden and tag in {'p', 'br'}:
+        if self.depth and not self.hidden and tag in {'p', 'br', 'h1', 'h2', 'h3', 'li', 'tr'}:
             self.parts.append('\n')
 
     def handle_endtag(self, tag):
@@ -305,40 +321,61 @@ class ArticleBody(HTMLParser):
             self.depth -= 1
             if not self.depth:
                 self.parts.append('\n')
+        if self.depth and not self.hidden and tag in {'p', 'h1', 'h2', 'h3', 'li', 'td'}:
+            self.parts.append('\n')
 
     def handle_data(self, data):
         if self.depth and not self.hidden:
             self.parts.append(data)
 
 
-def article_text(client, url):
-    # Each redirect is checked before following it, including on an approved text import.
+    def text(self):
+        return '\n'.join(line for line in (normalize(line) for line in ''.join(self.parts).splitlines()) if line)
+
+
+def page_bytes(client, url, domain, *, subdomains=False):
+    url = web_url(url, domain, subdomains)
+    if url is None:
+        raise ValueError('Invalid publisher URL')
     for _ in range(4):
         with client.stream('GET', url, follow_redirects=False) as response:
             if response.is_redirect:
-                url = web_url(urljoin(url, response.headers['location']), 'ria.ru', subdomains=True)
+                url = web_url(urljoin(url, response.headers.get('location', '')), domain, subdomains)
                 if url is None:
-                    raise ValueError('Article redirected outside ria.ru')
+                    raise ValueError('Article redirected outside the configured publisher')
                 continue
             response.raise_for_status()
             chunks, length = [], 0
             for chunk in response.iter_bytes(65536):
                 length += len(chunk)
                 if length > 4_000_000:
-                    raise ValueError('RIA HTML exceeds expected length')
+                    raise ValueError('Publisher HTML exceeds expected length')
                 chunks.append(chunk)
             html = b''.join(chunks)
-            parser = ArticleBody()
-            parser.feed(html.decode(response.encoding or 'utf-8', errors='replace'))
-            body = normalize(''.join(parser.parts))
-            if len(body) < 20:
-                raise ValueError('RIA article text not found')
-            return body[:200000], html
-    raise ValueError('Too many RIA article redirects')
+            return html.decode(response.encoding or 'utf-8', errors='replace'), html
+    raise ValueError('Too many publisher redirects')
+
+
+def article_text(client, url):
+    markup, html = page_bytes(client, url, 'ria.ru', subdomains=True)
+    parser = ArticleBody()
+    parser.feed(markup)
+    parser.close()
+    body = parser.text()
+    if len(body) < 20:
+        raise ValueError('RIA article text not found')
+    return body[:200000], html
 
 
 OPENING_WORDS = re.compile(r'откр|запусти|начал[аи]? работу', re.IGNORECASE)
 LOCATION_WORDS = re.compile(r'кафе|магазин|ресторан|кофейн|чайная|торгов\w* точ', re.IGNORECASE)
+BUSINESS_NEWS = re.compile(
+    r'контракт|договор|тендер|аукцион|закуп|постав|взыск|банкрот|недоим|задолж|'
+    r'бизнес|предпринимател|предприяти|производств|завод|фабрик|цех|филиал|'
+    r'инвест|экспорт|импорт|сбыт|маркетплейс|дочерн|капитал|реорганизац|'
+    r'поглощен|слияни|ваканси|найм|лизинг|субсиди|програм\w* поддерж|мал\w*\s+компан',
+    re.IGNORECASE,
+)
 
 
 def load_ria(db, client, settings, checkpoint, initial_snapshot):
@@ -347,7 +384,7 @@ def load_ria(db, client, settings, checkpoint, initial_snapshot):
     items = root.findall('./channel/item')
     if not items:
         raise ValueError('RIA RSS has no channel items')
-    added, candidates = 0, 0
+    added = candidates = openings = attempts = deferred = 0
     failed = []
     for item in items:
         url = web_url(item.findtext('link'), 'ria.ru', subdomains=True)
@@ -355,20 +392,28 @@ def load_ria(db, client, settings, checkpoint, initial_snapshot):
         if not url or not title:
             continue
         possible_opening = bool(OPENING_WORDS.search(title) and LOCATION_WORDS.search(title))
-        candidates += int(possible_opening)
+        relevant = possible_opening or bool(BUSINESS_NEWS.search(title + ' ' + (item.findtext('description') or '')))
+        candidates += int(relevant)
+        openings += int(possible_opening)
         article, original = None, {}
         key = url if len(url) <= 250 else digest(url)
-        if possible_opening and settings.source_ria_article_text:
+        if relevant and settings.source_ria_article_text:
             prior = db.scalar(select(SourceRecord).where(
                 SourceRecord.source_id == 'ria', SourceRecord.external_id == key,
             ).order_by(SourceRecord.revision.desc()).limit(1))
             if prior and prior.facts.get('text_available') and prior.facts.get('headline') == title:
                 continue
-            try:
-                article, html = article_text(client, url)
-                original = save_original(settings.source_data_dir, '.html', html)
-            except (httpx.HTTPError, ValueError):
-                failed.append(url)
+            if attempts < settings.source_ria_article_limit:
+                attempts += 1
+                try:
+                    article, html = article_text(client, url)
+                    original = save_original(settings.source_data_dir, '.html', html)
+                except (httpx.HTTPError, ValueError):
+                    failed.append(url)
+            else:
+                deferred += 1
+            if prior and prior.document_id and not article:
+                continue
         published = item.findtext('pubDate')
         try:
             published_at = parsedate_to_datetime(published) if published else None
@@ -379,14 +424,17 @@ def load_ria(db, client, settings, checkpoint, initial_snapshot):
         raw = {'guid': item.findtext('guid'), 'link': url, 'category': item.findtext('category'), 'pubDate': published}
         next_record = Incoming(
             external_id=key,
-            kind='news_candidate' if possible_opening else 'news_link',
+            kind='news_candidate' if relevant else 'news_link',
             title=title, text=article or title, source_url=url, fetch_url=RIA_RSS, mime_type='text/html' if article else 'application/rss+xml',
-            facts={'headline': title, 'opening_keyword_match': possible_opening, 'text_available': article is not None,
+            facts={'headline': title, 'opening_keyword_match': possible_opening, 'business_keyword_match': relevant,
+                   'text_available': article is not None,
                    'publisher': 'РИА Новости'}, raw={**raw, **original, 'title': title},
             published_at=published_at, queue_for_llm=article is not None,
         )
         added += save_record(db, 'ria', next_record, initial_snapshot)
-    return {'feed': RIA_RSS}, {'items': len(items), 'new_records': added, 'opening_candidates': candidates,
+    return {'feed': RIA_RSS}, {'items': len(items), 'new_records': added, 'opening_candidates': openings,
+                               'business_candidates': candidates, 'pages_complete': not deferred,
+                               'deferred_articles': deferred,
                                'article_text_enabled': settings.source_ria_article_text,
                                'failed_articles': failed, 'usage_terms': RIA_RULES}
 

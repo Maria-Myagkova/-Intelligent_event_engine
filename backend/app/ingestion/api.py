@@ -18,6 +18,7 @@ LABELS = {
     'sme_registry': 'Реестр МСП ФНС', 'fns_debt': 'Задолженность ФНС',
     'eis': 'ЕИС через СпросРадар', 'trudvsem': 'Работа России',
     'ria': 'РИА Новости', 'ervk': 'Реестр уведомлений ЕРВК',
+    'corp_msp': 'Пресс-релизы Корпорации МСП',
 }
 
 
@@ -91,13 +92,21 @@ def latest_records():
 
 
 def record_output(db, row, detail=False):
+    observed_event = {
+        'tax_debt': 'tax_debt', 'vacancy_observed': 'vacancy_observed',
+        'procurement_notice': 'procurement_notice', 'business_activity_notice': 'business_activity_notice',
+        'procurement_contract': 'contract_signed' if row.facts.get('signed_on') else 'procurement_contract',
+    }.get(row.kind)
     response = {
         'id': row.id, 'source_id': row.source_id, 'external_id': row.external_id, 'revision': row.revision,
         'source_version': row.source_version, 'content_hash': content_hash(row.text), 'kind': row.kind, 'inn': row.inn, 'title': row.title,
         'source_url': row.source_url, 'fetch_url': row.fetch_url, 'mime_type': row.mime_type,
-        'published_at': row.published_at, 'source_as_of': row.source_as_of, 'observed_at': row.observed_at,
+        'published_at': row.published_at, 'published_at_precision': row.facts.get('publication_date_precision'),
+        'source_as_of': row.source_as_of, 'observed_at': row.observed_at,
         'initial_snapshot': row.initial_snapshot, 'facts': row.facts,
         'document_id': row.document_id,
+        'observed_event_type': observed_event,
+        'description': row.text if observed_event else None,
     }
     if detail:
         response.update(text=row.text, raw=row.raw)

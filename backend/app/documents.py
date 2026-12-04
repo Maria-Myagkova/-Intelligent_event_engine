@@ -99,9 +99,11 @@ def chunks(text: str, size: int = 4000, overlap: int = 400):
     while start < len(text):
         end = min(start + size, len(text))
         if end < len(text):
-            boundary = text.rfind('\n', start + size // 2, end)
-            if boundary > start + overlap:
-                end = boundary
+            earliest = start + max(size * 3 // 4, overlap + 1)
+            if earliest < end:
+                boundary = list(re.finditer(r'\n|[.!?]\s+', text[earliest:end]))
+                if boundary:
+                    end = earliest + boundary[-1].end()
         yield start, text[start:end]
         if end == len(text):
             break

@@ -29,6 +29,7 @@ class Document(Base):
     status: Mapped[str] = mapped_column(String(30), default='queued', index=True)
     error: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     lease_token: Mapped[str | None] = mapped_column(String(36))
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     processing_meta: Mapped[dict] = mapped_column(JSON, default=dict)

@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import date
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import desc, func, select, text
@@ -56,16 +57,28 @@ def serialize(model):
 
 
 def event_output(event, doc, db):
-    refs = db.scalars(select(SourceRecord).where(SourceRecord.document_id == doc.id)).all()
+    refs = db.scalars(select(SourceRecord).where(SourceRecord.document_id == doc.id)
+                      .order_by(SourceRecord.observed_at.desc(), SourceRecord.id)).all()
     source_refs = [{'id': r.id, 'source_id': r.source_id, 'kind': r.kind,
-        'external_id': r.external_id, 'initial_snapshot': r.initial_snapshot,
+        'external_id': r.external_id, 'revision': r.revision, 'source_version': r.source_version,
+        'source_url': r.source_url, 'published_at': r.published_at, 'observed_at': r.observed_at,
+        'published_at_precision': r.facts.get('publication_date_precision'),
+        'source_as_of': r.source_as_of, 'initial_snapshot': r.initial_snapshot,
         'related_external_id': r.facts.get('related_external_id'), 'inn': r.inn} for r in refs]
+    primary = next((r for r in refs if r.source_id == doc.source_id and r.source_version == doc.source_version), None)
+    primary = primary or next(iter(refs), None)
+    event_day = (event.facts.get('event_date') or event.facts.get('source_as_of') or {}).get('value')
     return {**serialize(event), 'description': event.facts.get('event_quote'),
-            'document_title': doc.title, 'source_id': doc.source_id, 'source_url': doc.source_url,
-            'published_at': doc.published_at, 'source_as_of': event.facts.get('source_as_of'),
+            'document_title': primary.title if primary else doc.title,
+            'source_id': primary.source_id if primary else doc.source_id,
+            'source_url': primary.source_url if primary else doc.source_url,
+            'published_at': primary.published_at if primary else doc.published_at,
+            'published_at_precision': primary.facts.get('publication_date_precision') if primary else None,
+            'source_as_of': event.facts.get('source_as_of'),
             'extraction_version': doc.processing_meta.get('prompt_version'),
             'extraction_model': doc.processing_meta.get('model'), 'source_records': source_refs,
-            'company_registry_match': resolution(db, inn=event.inn) if event.inn else None}
+            'company_registry_match': resolution(db, inn=event.inn, as_of=date.fromisoformat(event_day) if event_day else None)
+            if event.inn else None}
 
 
 def save_document(payload: DocumentInput, db: Session, raw_path=None):
@@ -170,6 +183,7 @@ def retry(document_id: str, db: Session = Depends(get_db)):
     from sqlalchemy import delete
     db.execute(delete(Event).where(Event.document_id == doc.id))
     doc.status, doc.error, doc.attempts = 'queued', None, 0
+    doc.retry_at = None
     doc.processing_meta = {}
     db.commit()
     return {'id': doc.id, 'status': doc.status}
@@ -177,12 +191,18 @@ def retry(document_id: str, db: Session = Depends(get_db)):
 
 @app.get('/api/v1/events')
 def events(event_type: str | None = None, inn: str | None = None, document_id: str | None = None,
-           modality: str | None = None, limit: int = Query(50, ge=1, le=200),
+           modality: str | None = None, source_id: str | None = Query(None, max_length=100),
+           limit: int = Query(50, ge=1, le=200),
            offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     query = select(Event)
     for name, value in [('event_type', event_type), ('inn', inn), ('document_id', document_id), ('modality', modality)]:
         if value:
             query = query.where(getattr(Event, name) == value)
+    if source_id:
+        query = query.where(
+            select(Document.id).where(Document.id == Event.document_id, Document.source_id == source_id).correlate(Event).exists()
+            | select(SourceRecord.id).where(SourceRecord.document_id == Event.document_id, SourceRecord.source_id == source_id).exists()
+        )
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     items = db.execute(query.add_columns(Document).join(Document, Document.id == Event.document_id)
         .order_by(desc(Event.observed_at), Event.id).offset(offset).limit(limit)).all()

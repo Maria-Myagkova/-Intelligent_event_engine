@@ -1,6 +1,7 @@
 import logging
 import time
 from datetime import timedelta
+from email.utils import parsedate_to_datetime
 from uuid import uuid4
 import httpx
 from sqlalchemy import func, or_, select
@@ -12,24 +13,55 @@ from .notifications import deliver_one
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('radar.worker')
+WORKER_LOCK_ID = 8052026
+MAX_ATTEMPTS = 5
+
+
+def retry_delay(exc, attempts, now):
+    response = exc.response if isinstance(exc, httpx.HTTPStatusError) else None
+    status = response.status_code if response is not None else None
+    if status not in {408, 429, 500, 502, 503, 504} and not isinstance(exc, httpx.TransportError):
+        return None, status
+    delay = (60 if status == 429 else 15) * 2 ** (min(attempts, MAX_ATTEMPTS) - 1)
+    if status == 429:
+        # This pause affects other documents as well. Honour longer delays requested by the provider.
+        delay = min(delay, 120)
+    header = response.headers.get('Retry-After') if response is not None else None
+    if header:
+        try:
+            retry_after = int(header) if header.isascii() and header.isdecimal() else (
+                parsedate_to_datetime(header) - now).total_seconds()
+            delay = max(delay, min(retry_after, 86400))
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return timedelta(seconds=delay), status
 
 
 def process_one():
     token = str(uuid4())
     # One inference across all workers sharing this database (8B / 16 GB profile).
     with SessionLocal() as guard:
-        if not guard.scalar(select(func.pg_try_advisory_lock(8052026))):
+        if not guard.scalar(select(func.pg_try_advisory_lock(WORKER_LOCK_ID))):
             return False
         try:
             with SessionLocal.begin() as db:
+                now = utcnow()
+                limited = select(Document.id).where(
+                    Document.retry_at > now,
+                    Document.processing_meta['retry_http_status'].as_integer() == 429,
+                ).exists()
+                if db.scalar(select(limited)):
+                    return False
                 doc = db.scalar(select(Document).where(or_(
-                    Document.status == 'queued',
-                    (Document.status == 'processing') & (Document.lease_until < utcnow()),
+                    (Document.status == 'queued') & or_(Document.retry_at.is_(None), Document.retry_at <= now),
+                    # The previous worker released its global lock (including on process exit).
+                    Document.status == 'processing',
                 )).order_by(Document.observed_at).with_for_update(skip_locked=True).limit(1))
                 if doc is None:
                     return False
                 doc.status, doc.lease_token = 'processing', token
-                doc.lease_until = utcnow() + timedelta(seconds=settings.worker_lease_seconds)
+                doc.lease_until = now + timedelta(seconds=settings.worker_lease_seconds)
+                doc.retry_at = None
                 doc.attempts += 1
                 doc_id, text = doc.id, doc.text
 
@@ -52,8 +84,9 @@ def process_one():
                     event_ids = []
                     for record in records:
                         candidate = record['candidate']
-                        issues = ['Компания и принадлежность к МСП не проверены по реестру',
-                                  'Семантика события требует проверки человеком']
+                        issues = ['Семантика события требует проверки человеком']
+                        if candidate['subject_role'] not in {'program', 'industry'}:
+                            issues.append('Связь события с юрлицом и принадлежность к МСП требуют проверки')
                         if candidate['modality'] != 'fact':
                             issues.append('План или предположение: сигнал о произошедшем событии удержан')
                         event = Event(document_id=doc_id, event_type=candidate['event_type'],
@@ -75,15 +108,17 @@ def process_one():
                 with SessionLocal.begin() as db:
                     doc = db.get(Document, doc_id)
                     if doc.lease_token == token:
-                        transient = (isinstance(exc, (httpx.TimeoutException, httpx.NetworkError))
-                            or isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in [408, 429, 500, 502, 503, 504])
-                        doc.status = 'queued' if transient and doc.attempts < 3 else 'failed'
+                        now = utcnow()
+                        delay, status = retry_delay(exc, doc.attempts, now)
+                        will_retry = delay is not None and doc.attempts < MAX_ATTEMPTS
+                        doc.status = 'queued' if will_retry else 'failed'
+                        doc.retry_at = now + delay if delay and (will_retry or status == 429) else None
+                        doc.processing_meta = {**doc.processing_meta, 'retry_http_status': status}
                         doc.error = str(exc)[:2000]
                         doc.lease_until, doc.lease_token = None, None
-                time.sleep(5)
             return True
         finally:
-            guard.execute(select(func.pg_advisory_unlock(8052026)))
+            guard.execute(select(func.pg_advisory_unlock(WORKER_LOCK_ID)))
             guard.commit()
 
 
