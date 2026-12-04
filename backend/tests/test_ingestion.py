@@ -42,6 +42,35 @@ def test_supplier_party_and_exact_building():
     assert address_key('Москва', 'проспект Мира, 119, строение 18') != address_key('Москва', 'проспект Мира, 119, строение 518')
 
 
+def test_current_search_schema_preserves_notices_without_claiming_contracts(monkeypatch):
+    from datetime import datetime, timezone
+    from app.ingestion import feeds
+    saved = []
+    notice = {key: value for key, value in TENDER.items() if key != 'contract_results'}
+    notice.update(eis_url=CONTRACT_URL, customer_name='Заказчик', price='1000', currency='RUB',
+                  links=[{'url': CONTRACT_URL, 'name': 'Проект контракта', 'doc_kind_code': 'CP'}])
+    def handler(request):
+        assert request.url.params['query'] == 'ремонт'
+        assert 'q' not in request.url.params
+        return httpx.Response(200, json={'results': [notice], 'next_cursor': None})
+    monkeypatch.setattr(feeds, 'save_record', lambda db, source, row, initial: saved.append(row) or True)
+    cfg = settings.model_copy(update={'source_eis_query': 'ремонт', 'source_eis_pages': 1})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        _, coverage = feeds.load_contracts(None, client, cfg, {}, True, datetime(2026, 12, 5, tzinfo=timezone.utc))
+    assert coverage['contract_details_available'] is False
+    assert coverage['contracts_found'] == 0 and coverage['new_notice_records'] == 1
+    assert saved[0].kind == 'procurement_notice' and saved[0].inn is None
+    assert not saved[0].queue_for_llm and saved[0].facts['supplier_inn'] is None
+    assert saved[0].facts['document_links'][0]['kind'] == 'CP'
+    assert 'query=' in saved[0].fetch_url
+
+
+def test_source_configuration_rejects_unknown_source():
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError, match='SOURCE_ENABLED'):
+        Settings(_env_file=None, source_enabled='not-a-source')
+
+
 def archive(xml):
     memory = io.BytesIO()
     with ZipFile(memory, 'w') as bundle:

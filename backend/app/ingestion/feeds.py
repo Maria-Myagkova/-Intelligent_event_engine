@@ -123,11 +123,38 @@ def contracts(tender, fetch_url, earliest):
                 )
 
 
+def procurement_notice(tender, fetch_url):
+    """Retain notice evidence without inventing a signed contract or supplier."""
+    purchase = str(tender.get('purchase_number') or '')
+    url = web_url(tender.get('eis_url') or tender.get('canonical_url'), 'zakupki.gov.ru')
+    if not purchase or not url:
+        return None
+    links = []
+    for link in tender.get('links') or []:
+        if target := web_url(link.get('url'), 'zakupki.gov.ru'):
+            links.append({'url': target, 'name': link.get('name'), 'kind': link.get('doc_kind_code'),
+                          'kind_name': link.get('doc_kind_name')})
+    title = tender.get('title') or 'Извещение о закупке'
+    facts = {'purchase_number': purchase, 'customer_inn': tender.get('customer_inn'),
+             'customer_name': tender.get('customer_name'), 'supplier_inn': None,
+             'notice_price': money(tender.get('price')), 'currency': tender.get('currency'),
+             'notice_state': tender.get('status'), 'law': tender.get('legal_regime'),
+             'document_links': links, 'contract_details_available': False,
+             'attribution': tender.get('attribution')}
+    return Incoming(external_id='notice:' + purchase, kind='procurement_notice', title=title,
+        text=f'Извещение о закупке {purchase}. {title}. Заказчик: {tender.get("customer_name") or "не указан"}. '
+             'Сведения о подписанном контракте и поставщике в ответе API отсутствуют.',
+        source_url=url, fetch_url=fetch_url, mime_type='application/json', facts=facts,
+        raw={k: tender.get(k) for k in ['purchase_number', 'source_version', 'source_published_at',
+            'title', 'customer_inn', 'customer_name', 'price', 'currency', 'links', 'attribution']})
+
+
 def load_contracts(db, client, settings, checkpoint, initial_snapshot, now):
     earliest = (now - timedelta(days=settings.source_eis_lookback_days)).date()
     params = {'law': '44', 'region': settings.source_eis_region, 'state': 'all',
-              'sort': 'published', 'limit': 100, 'q': settings.source_eis_query}
+              'sort': 'published', 'limit': 100, 'query': settings.source_eis_query}
     found, added, inspected, invalid, cursor, seen_cursors = 0, 0, 0, 0, None, set()
+    missing_details = notice_records = 0
     for _ in range(settings.source_eis_pages):
         response = get_feed(client, EIS_API, {**params, **({'cursor': cursor} if cursor else {})})
         body = response.json()
@@ -136,9 +163,16 @@ def load_contracts(db, client, settings, checkpoint, initial_snapshot, now):
             raise ValueError('Unexpected procurement search response')
         inspected += len(results)
         for tender in results:
-            purchase = str(tender.get('purchase_number', ''))
-            origin = str(response.url.copy_set_param('q', purchase).copy_remove_param('cursor'))
+            origin = str(response.url)
             try:
+                if not isinstance(tender.get('contract_results'), list):
+                    missing_details += 1
+                    notice = procurement_notice(tender, origin)
+                    if notice:
+                        created = save_record(db, 'eis', notice, initial_snapshot)
+                        notice_records += int(created)
+                        added += int(created)
+                    continue
                 parsed = list(contracts(tender, origin, earliest))
             except (TypeError, ValueError, InvalidOperation):
                 invalid += 1
@@ -157,6 +191,8 @@ def load_contracts(db, client, settings, checkpoint, initial_snapshot, now):
         'region': settings.source_eis_region, 'query': settings.source_eis_query,
         'signed_since': earliest.isoformat(), 'notices_scanned': inspected, 'contracts_found': found,
         'new_records': added, 'invalid_notices': invalid, 'truncated': bool(cursor), 'market_complete': body.get('market_complete'),
+        'new_notice_records': notice_records, 'notices_without_contract_details': missing_details,
+        'contract_details_available': missing_details == 0 if inspected else None,
         'source_updates_delayed': (body.get('freshness') or {}).get('source_updates_delayed'),
     }
 

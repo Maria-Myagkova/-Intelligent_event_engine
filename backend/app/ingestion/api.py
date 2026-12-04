@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..documents import content_hash
+from ..config import settings
 from ..models import SourceRecord, SourceState
 from .feeds import address_key
 from .repository import resolution
@@ -23,6 +24,9 @@ LABELS = {
 @router.get('/sources/status')
 def source_status(db: Session = Depends(get_db)):
     states = {state.source_id: state for state in db.scalars(select(SourceState))}
+    counts = {source: (rows, documents) for source, rows, documents in db.execute(
+        select(SourceRecord.source_id, func.count(), func.count(func.distinct(SourceRecord.document_id)))
+        .group_by(SourceRecord.source_id))}
     result = [{'id': 'manual_upload', 'status': 'available', 'automatic': False,
                'description': 'Ручная загрузка файлов и приём нормализованного текста через API'}]
     for source, (interval, url) in SOURCES.items():
@@ -36,13 +40,19 @@ def source_status(db: Session = Depends(get_db)):
             status = 'pending'
         elif (coverage.get('failed_articles') or coverage.get('invalid_cards') or coverage.get('invalid_notices')
               or coverage.get('truncated') or coverage.get('pages_complete') is False
+              or coverage.get('contract_details_available') is False
+              or coverage.get('source_updates_delayed') is True
               or coverage.get('comparison', '').startswith('waiting')):
             status = 'partial'
         else:
             status = 'available'
+        enabled = source in {s.strip() for s in settings.source_enabled.split(',')}
         result.append({
             'id': source, 'description': LABELS[source], 'status': status, 'url': url, 'automatic': bool(interval),
             'poll_interval_seconds': interval or None, 'coverage': coverage,
+            'scheduler_enabled': enabled if interval else False,
+            'records_count': counts.get(source, (0, 0))[0],
+            'llm_documents_count': counts.get(source, (0, 0))[1],
             'last_success_at': state.last_success_at if state else None,
             'last_attempt_at': state.last_attempt_at if state else None,
             'next_run_at': state.next_run_at if state else None,

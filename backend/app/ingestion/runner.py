@@ -192,12 +192,16 @@ def main():
         return int(import_notice(args.file) != 'ok')
     if args.command == 'import-text':
         return int(import_text(args.source, args.file, args.url, args.external_id) != 'ok')
-    selected = (args.sources or automatic) if args.command == 'once' else automatic
+    enabled = [s.strip() for s in settings.source_enabled.split(',') if s.strip()]
+    selected = (args.sources or enabled) if args.command == 'once' else enabled
     if any(source not in automatic for source in selected):
         parser.error(f'Automatic sources: {", ".join(automatic)}')
     if args.command == 'once':
         with public_client() as client:
             return int(any(status != 'ok' for status in poll(selected, force=True, client=client).values()))
+    if not selected:
+        log.info('No automatic sources selected in SOURCE_ENABLED')
+        return 0
 
     from threading import Event
     stop = Event()

@@ -131,3 +131,15 @@ def test_source_as_of_is_separate_from_event_date():
         source_as_of={'value': '2026-12-01', 'quote': 'Состояние задолженности на 01.12.2026.'})
     assert not verify(c, text)[1]
     assert c.event_date is None
+
+
+@pytest.mark.parametrize('quote,valid', [
+    ('Вакансия «Юрисконсульт». Работодатель: ООО «Тест».', False),
+    ('ООО «Тест» ищет 10 сотрудников на открытые вакансии.', False),
+    ('Число вакансий ООО «Тест» выросло с 5 до 12 за месяц.', True),
+])
+def test_hiring_growth_requires_comparison(quote, valid):
+    c = candidate(event_type='hiring_growth', event_quote=quote,
+        subject={'value': 'ООО «Тест»', 'quote': 'ООО «Тест»'}, inn=None,
+        event_date=None, amount=None, currency=None, advance_percent=None, payment_days=None)
+    assert (not verify(c, quote)[1]) is valid

@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     source_vacancy_region: str = Field(default='6700000000000', pattern=r'^[0-9]{13}$')
     source_vacancy_pages: int = Field(default=20, ge=1, le=100)
     source_ria_article_text: bool = False
+    source_enabled: str = 'sme_registry,fns_debt,eis,trudvsem,ria'
 
     @model_validator(mode='after')
     def bounds(self):
@@ -50,6 +51,9 @@ class Settings(BaseSettings):
                 raise ValueError('Remote model API must use HTTPS')
         if self.notification_webhook_url and not self.notification_webhook_secret.get_secret_value():
             raise ValueError('Webhook delivery requires NOTIFICATION_WEBHOOK_SECRET')
+        sources = {s.strip() for s in self.source_enabled.split(',') if s.strip()}
+        if sources - {'sme_registry', 'fns_debt', 'eis', 'trudvsem', 'ria'}:
+            raise ValueError('Unknown source in SOURCE_ENABLED')
         return self
 
 

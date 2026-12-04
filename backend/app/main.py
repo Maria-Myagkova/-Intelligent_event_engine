@@ -7,11 +7,11 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import get_db
 from .documents import MAX_BYTES, content_hash, normalize, parse_file
-from .models import Document, Event, Feedback, Notification, WebhookReceipt, utcnow
+from .models import Document, Event, Feedback, Notification, WebhookReceipt, SourceRecord, utcnow
 from .schemas import DocumentInput, FeedbackInput
 from .llm import model_status
 from .ingestion.api import router as ingestion_router
-from .ingestion.repository import current_registry
+from .ingestion.repository import current_registry, resolution
 from .notifications import signature
 import time
 import hmac
@@ -55,12 +55,17 @@ def serialize(model):
     return {column.name: getattr(model, column.name) for column in model.__table__.columns}
 
 
-def event_output(event, doc):
+def event_output(event, doc, db):
+    refs = db.scalars(select(SourceRecord).where(SourceRecord.document_id == doc.id)).all()
+    source_refs = [{'id': r.id, 'source_id': r.source_id, 'kind': r.kind,
+        'external_id': r.external_id, 'initial_snapshot': r.initial_snapshot,
+        'related_external_id': r.facts.get('related_external_id'), 'inn': r.inn} for r in refs]
     return {**serialize(event), 'description': event.facts.get('event_quote'),
             'document_title': doc.title, 'source_id': doc.source_id, 'source_url': doc.source_url,
             'published_at': doc.published_at, 'source_as_of': event.facts.get('source_as_of'),
             'extraction_version': doc.processing_meta.get('prompt_version'),
-            'extraction_model': doc.processing_meta.get('model')}
+            'extraction_model': doc.processing_meta.get('model'), 'source_records': source_refs,
+            'company_registry_match': resolution(db, inn=event.inn) if event.inn else None}
 
 
 def save_document(payload: DocumentInput, db: Session, raw_path=None):
@@ -111,8 +116,12 @@ def system(db: Session = Depends(get_db)):
     stats = {key: db.scalar(select(func.count()).select_from(model)) for key, model in [('documents', Document), ('events', Event)]}
     stats['queued'] = db.scalar(select(func.count()).select_from(Document).where(Document.status.in_(['queued', 'processing'])))
     stats['unread_notifications'] = db.scalar(select(func.count()).select_from(Notification).where(Notification.read_at.is_(None)))
+    release = current_registry(db)
+    stats['source_records'] = db.scalar(select(func.count()).select_from(SourceRecord))
     return {'llm': _model_cache['value'], 'stats': stats,
-            'mode': settings.llm_provider, 'registry_connected': current_registry(db) is not None}
+            'mode': settings.llm_provider, 'registry_connected': release is not None,
+            'registry': {'as_of': release.as_of, 'companies': release.companies_read,
+                'scope': 'full' if release.files_read == release.files_total else 'sample'} if release else None}
 
 
 @app.post('/api/v1/documents', status_code=202)
@@ -177,7 +186,7 @@ def events(event_type: str | None = None, inn: str | None = None, document_id: s
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     items = db.execute(query.add_columns(Document).join(Document, Document.id == Event.document_id)
         .order_by(desc(Event.observed_at), Event.id).offset(offset).limit(limit)).all()
-    return {'items': [event_output(e, d) for e, d in items], 'total': total, 'limit': limit, 'offset': offset}
+    return {'items': [event_output(e, d, db) for e, d in items], 'total': total, 'limit': limit, 'offset': offset}
 
 
 @app.get('/api/v1/events/{event_id}')
@@ -185,7 +194,7 @@ def event(event_id: str, db: Session = Depends(get_db)):
     item = db.get(Event, event_id)
     if not item:
         raise HTTPException(404, 'Событие не найдено')
-    return {**event_output(item, db.get(Document, item.document_id)),
+    return {**event_output(item, db.get(Document, item.document_id), db),
         'feedback': [serialize(f) for f in db.scalars(select(Feedback).where(Feedback.event_id == event_id)
             .order_by(desc(Feedback.created_at))).all()]}
 

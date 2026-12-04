@@ -34,6 +34,12 @@ def verify(candidate: Candidate, text: str, offset: int = 0):
         else:
             evidence.append({'field': field, 'quote': quote, 'start': offset + at, 'end': offset + at + len(quote)})
     anchor('event_type', candidate.event_quote)
+    if candidate.event_type == 'hiring_growth':
+        quote = candidate.event_quote.casefold()
+        comparison = re.search(r'рост|увелич|вырос|возрос|нараст|наращ|расшир\w*\s+штат', quote)
+        subject = re.search(r'ваканси|найм|набор|штат|персонал|сотрудник', quote)
+        if not comparison or not subject:
+            errors.append('hiring_growth: цитата не подтверждает рост относительно другого состояния; одиночная вакансия не рост найма')
     for field in ['subject', 'inn', 'stage', 'event_date', 'source_as_of', 'contract_number', 'amount', 'currency', 'advance_percent', 'payment_days']:
         fact = getattr(candidate, field)
         if fact is None:
