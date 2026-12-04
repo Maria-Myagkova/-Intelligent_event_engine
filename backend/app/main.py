@@ -10,6 +10,8 @@ from .documents import MAX_BYTES, content_hash, normalize, parse_file
 from .models import Document, Event, Feedback, Notification, WebhookReceipt, utcnow
 from .schemas import DocumentInput, FeedbackInput
 from .llm import model_status
+from .ingestion.api import router as ingestion_router
+from .ingestion.repository import current_registry
 from .notifications import signature
 import time
 import hmac
@@ -21,6 +23,7 @@ from fastapi.exceptions import RequestValidationError
 from uuid import uuid4
 
 app = FastAPI(title='ПСБ Радар — модуль извлечения', version='0.1.0')
+app.include_router(ingestion_router)
 app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
                    allow_methods=['GET', 'POST'], allow_headers=['Content-Type'])
 
@@ -109,7 +112,7 @@ def system(db: Session = Depends(get_db)):
     stats['queued'] = db.scalar(select(func.count()).select_from(Document).where(Document.status.in_(['queued', 'processing'])))
     stats['unread_notifications'] = db.scalar(select(func.count()).select_from(Notification).where(Notification.read_at.is_(None)))
     return {'llm': _model_cache['value'], 'stats': stats,
-            'mode': settings.llm_provider, 'registry_connected': False}
+            'mode': settings.llm_provider, 'registry_connected': current_registry(db) is not None}
 
 
 @app.post('/api/v1/documents', status_code=202)
@@ -232,15 +235,3 @@ async def webhook_receiver(request: Request, db: Session = Depends(get_db)):
         except IntegrityError:
             db.rollback(); duplicate = True
     return {'notification_id': notification_id, 'duplicate': duplicate, 'received': True}
-
-
-@app.get('/api/v1/sources/status')
-def sources_status():
-    return [
-        {'id': 'manual_upload', 'status': 'available', 'automatic': False,
-         'description': 'Ручная загрузка файлов и приём нормализованного текста через API'},
-        {'id': 'sme_registry', 'status': 'not_connected', 'automatic': False,
-         'description': 'Реестр МСП ещё не загружен; компании не считаются проверенными'},
-        {'id': 'eis', 'status': 'not_connected', 'automatic': False,
-         'description': 'Автоматический коннектор ЕИС — следующий модуль'},
-    ]

@@ -32,9 +32,10 @@ $env:PYTHONPATH = Join-Path $taskRoot 'backend'
 if ($LASTEXITCODE -ne 0) { throw 'Database migration failed; wait until PostgreSQL is ready and run again' }
 $apiProcess = Start-Process -FilePath (Join-Path $taskRoot '.venv\Scripts\python.exe') -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8000' -WorkingDirectory $taskRoot -WindowStyle Hidden -RedirectStandardOutput 'api.log' -RedirectStandardError 'api-error.log' -PassThru
 $workerProcess = Start-Process -FilePath (Join-Path $taskRoot '.venv\Scripts\python.exe') -ArgumentList '-m','app.worker' -WorkingDirectory $taskRoot -WindowStyle Hidden -RedirectStandardOutput 'worker.log' -RedirectStandardError 'worker-error.log' -PassThru
+$ingestionProcess = Start-Process -FilePath (Join-Path $taskRoot '.venv\Scripts\python.exe') -ArgumentList '-m','app.ingestion.runner' -WorkingDirectory $taskRoot -WindowStyle Hidden -RedirectStandardOutput 'ingestion.log' -RedirectStandardError 'ingestion-error.log' -PassThru
 $frontendProcess = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npm run dev' -WorkingDirectory (Join-Path $taskRoot 'frontend') -WindowStyle Hidden -RedirectStandardOutput (Join-Path $taskRoot 'frontend.log') -RedirectStandardError (Join-Path $taskRoot 'frontend-error.log') -PassThru
 New-Item -ItemType Directory -Force data | Out-Null
-@($apiProcess, $workerProcess, $frontendProcess) | ForEach-Object { @{ Id = $_.Id; StartedAt = $_.StartTime.ToUniversalTime().ToString('o') } } | ConvertTo-Json | Set-Content -LiteralPath $processFile
+@($apiProcess, $workerProcess, $ingestionProcess, $frontendProcess) | ForEach-Object { @{ Id = $_.Id; StartedAt = $_.StartTime.ToUniversalTime().ToString('o') } } | ConvertTo-Json | Set-Content -LiteralPath $processFile
 $servicesReady = $false
 for ($attemptNumber = 0; $attemptNumber -lt 15; $attemptNumber++) {
     try {
@@ -45,4 +46,4 @@ for ($attemptNumber = 0; $attemptNumber -lt 15; $attemptNumber++) {
 }
 if (-not $servicesReady) { throw 'Startup did not complete. Check api-error.log / frontend-error.log, then run stop-local.ps1.' }
 Write-Host 'UI: http://127.0.0.1:5173 | OpenAPI: http://127.0.0.1:8000/docs'
-Write-Host 'Logs: api*.log, worker*.log, frontend*.log. Stop: .\scripts\stop-local.ps1'
+Write-Host 'Logs: api*.log, worker*.log, ingestion*.log, frontend*.log. Stop: .\scripts\stop-local.ps1'

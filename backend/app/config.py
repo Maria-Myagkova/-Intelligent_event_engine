@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     upload_dir: str = './data/uploads'
     notification_webhook_url: str = ''
     notification_webhook_secret: SecretStr = SecretStr('')
+    source_data_dir: str = './data/sources'
+    source_registry_max_files: int = Field(default=0, ge=0, le=25000)
+    source_eis_region: str = Field(default='67', pattern=r'^[0-9]{2,3}$')
+    source_eis_query: str = ''
+    source_eis_pages: int = Field(default=8, ge=1, le=50)
+    source_eis_lookback_days: int = Field(default=30, ge=1, le=365)
+    source_vacancy_region: str = Field(default='6700000000000', pattern=r'^[0-9]{13}$')
+    source_vacancy_pages: int = Field(default=20, ge=1, le=100)
+    source_ria_article_text: bool = False
 
     @model_validator(mode='after')
     def bounds(self):
