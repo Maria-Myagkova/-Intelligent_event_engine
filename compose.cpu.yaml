@@ -1,0 +1,19 @@
+services:
+  migrate:
+    environment:
+      OLLAMA_NUM_GPU: "0"
+      OLLAMA_USE_MMAP: "true"
+      OLLAMA_NUM_CTX: "4096"
+      CHUNK_CHARS: "2000"
+  api:
+    environment:
+      OLLAMA_NUM_GPU: "0"
+      OLLAMA_USE_MMAP: "true"
+      OLLAMA_NUM_CTX: "4096"
+      CHUNK_CHARS: "2000"
+  worker:
+    environment:
+      OLLAMA_NUM_GPU: "0"
+      OLLAMA_USE_MMAP: "true"
+      OLLAMA_NUM_CTX: "4096"
+      CHUNK_CHARS: "2000"

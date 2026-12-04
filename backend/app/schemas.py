@@ -1,0 +1,62 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+EventType = Literal['contract_signed', 'business_expansion', 'tax_debt', 'court_claim',
+                    'foreign_trade', 'company_registered', 'support_program', 'hiring_growth']
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+
+class TextFact(StrictModel):
+    value: str = Field(min_length=1, max_length=500)
+    quote: str = Field(min_length=1, max_length=1200)
+
+
+class NumberFact(StrictModel):
+    value: Decimal = Field(ge=0)
+    quote: str = Field(min_length=1, max_length=1200)
+
+
+class DateFact(StrictModel):
+    value: date
+    quote: str = Field(min_length=1, max_length=1200)
+
+
+class Candidate(StrictModel):
+    event_type: EventType
+    event_quote: str = Field(min_length=8, max_length=1200)
+    subject: TextFact
+    subject_role: Literal['supplier', 'customer', 'debtor', 'claimant', 'defendant', 'company', 'unknown']
+    inn: TextFact | None
+    modality: Literal['fact', 'plan', 'hypothesis']
+    stage: TextFact | None
+    event_date: DateFact | None
+    amount: NumberFact | None
+    currency: TextFact | None
+    advance_percent: NumberFact | None
+    payment_days: NumberFact | None
+    contract_number: TextFact | None = None
+    source_as_of: DateFact | None = None
+
+
+class Extraction(StrictModel):
+    events: list[Candidate] = Field(max_length=12)
+
+
+class DocumentInput(StrictModel):
+    title: str = Field(min_length=1, max_length=250)
+    text: str = Field(min_length=20, max_length=200000)
+    source_id: str = Field(default='manual_text', min_length=1, max_length=100)
+    external_id: str | None = Field(default=None, max_length=250)
+    source_version: str | None = Field(default=None, max_length=100)
+    source_url: HttpUrl | None = None
+    published_at: datetime | None = None
+
+
+class FeedbackInput(StrictModel):
+    category: Literal['useful', 'wrong_company', 'outdated', 'wrong_event', 'wrong_product', 'need_not_confirmed']
+    comment: str = Field(default='', max_length=2000)
