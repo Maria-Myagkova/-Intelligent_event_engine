@@ -1,5 +1,6 @@
 """Experimental company ranking from dated evidence and the PSB early-signals bundle."""
 
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 import json
@@ -82,15 +83,21 @@ def scoring_directory() -> str:
     return bundle
 
 
-def calculate(case: ScoringCase, directory: str, provenance: str):
-    payload = case.model_dump(mode='json', exclude_none=True)
-    payload['provenance'] = provenance
+@contextmanager
+def scorer_session(directory: str):
     with inference_lock:
         try:
             scorer = load_scorer(directory)
         except Exception as exc:
             log.error('Could not load the configured early-signals bundle (%s)', type(exc).__name__)
             raise HTTPException(503, 'Пакет экспериментального скоринга недоступен') from exc
+        yield scorer
+
+
+def calculate(case: ScoringCase, directory: str, provenance: str):
+    payload = case.model_dump(mode='json', exclude_none=True)
+    payload['provenance'] = provenance
+    with scorer_session(directory) as scorer:
         result = scorer.score(payload)
 
     if case.provenance is not None:

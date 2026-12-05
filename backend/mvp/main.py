@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from .ingestion import Collector, Scheduler, add_seeds
 from .priority import router as priority_router
 from .store import Store
+from .synthetic import router as synthetic_router
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,6 +75,7 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
         return {"queued": True}
 
     api.include_router(priority_router)
+    api.include_router(synthetic_router)
 
     dist = Path(frontend) if frontend else ROOT / "frontend" / "dist"
     if dist.is_dir():

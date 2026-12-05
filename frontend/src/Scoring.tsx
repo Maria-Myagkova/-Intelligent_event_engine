@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, sourceUrl } from './api'
 import { formatDay } from './radarData'
+import { SyntheticDataset } from './SyntheticDataset'
 
 type Company = { inn: string; name: string; covered_triggers: string[] }
 type Coverage = { as_of: string; companies: Company[]; mapped_triggers: string[]; catalog_size: number }
@@ -18,7 +19,7 @@ type Result = {
 export function Scoring({ requestedInn = '' }: { requestedInn?: string }) {
   const [coverage, setCoverage] = useState<Coverage>()
   const [demos, setDemos] = useState<Demo[]>([])
-  const [mode, setMode] = useState<'real' | 'demo'>('real')
+  const [mode, setMode] = useState<'real' | 'demo' | 'dataset'>(requestedInn ? 'real' : 'dataset')
   const [inn, setInn] = useState(requestedInn)
   const [demo, setDemo] = useState('0')
   const [result, setResult] = useState<Result>()
@@ -44,7 +45,7 @@ export function Scoring({ requestedInn = '' }: { requestedInn?: string }) {
 
   const path = mode === 'real'
     ? inn && `/api/v1/radar/companies/${encodeURIComponent(inn)}/priority`
-    : demos.length > 0 && `/api/v1/radar/priority/demos/${demo}`
+    : mode === 'demo' && demos.length > 0 && `/api/v1/radar/priority/demos/${demo}`
   useEffect(() => {
     setResult(undefined)
     setError('')
@@ -72,12 +73,14 @@ export function Scoring({ requestedInn = '' }: { requestedInn?: string }) {
     </header>
     <div className="rm-panel rm-case-action">
       <div className="rm-inline" aria-label="Данные для скоринга">
+        <button type="button" className={mode === 'dataset' ? 'rm-primary' : 'rm-secondary'}
+          aria-pressed={mode === 'dataset'} onClick={() => setMode('dataset')}>Синтетический датасет</button>
         <button type="button" className={mode === 'real' ? 'rm-primary' : 'rm-secondary'}
           aria-pressed={mode === 'real'} onClick={() => setMode('real')}>Данные пилота</button>
         <button type="button" className={mode === 'demo' ? 'rm-primary' : 'rm-secondary'}
           aria-pressed={mode === 'demo'} onClick={() => setMode('demo')}>Синтетическое демо</button>
       </div>
-      {mode === 'real' ? <>
+      {mode === 'dataset' ? <SyntheticDataset /> : mode === 'real' ? <>
         {coverage && <p className="rm-meta">На {formatDay(coverage.as_of)} сопоставлены
           {' '}{coverage.mapped_triggers.length} из {coverage.catalog_size} типов триггеров.
           {' '}Есть подходящие наблюдения по {coveredCompanies} из {coverage.companies.length} компаний.</p>}

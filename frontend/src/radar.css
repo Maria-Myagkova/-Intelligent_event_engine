@@ -516,3 +516,9 @@
 .rm-source-row .rm-pill { justify-self: start; }
 .rm-products { display: grid; gap: .8rem; margin-block: 1rem; padding-left: 1.5rem; }
 .rm-products li p { margin: .25rem 0; }
+
+.rm-synthetic { display: grid; gap: .75rem; }
+.rm-synthetic-overflow { overflow-x: auto; }
+.rm-synthetic-table { width: 100%; border-collapse: collapse; text-align: left; }
+.rm-synthetic-table th, .rm-synthetic-table td { padding: .5rem; border-bottom: 1px solid #dfe5ec; }
+.rm-synthetic-table button, .rm-synthetic-table th { white-space: nowrap; }
