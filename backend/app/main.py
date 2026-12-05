@@ -11,6 +11,7 @@ from .models import Document, Event, Feedback, Notification, WebhookReceipt, utc
 from .schemas import DocumentInput, FeedbackInput
 from .llm import model_status
 from .ingestion.api import router as ingestion_router
+from .priority_api import router as priority_router
 from .ingestion.repository import current_registry
 from .notifications import signature
 import time
@@ -24,6 +25,7 @@ from uuid import uuid4
 
 app = FastAPI(title='ПСБ Радар — модуль извлечения', version='0.1.0')
 app.include_router(ingestion_router)
+app.include_router(priority_router)
 app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
                    allow_methods=['GET', 'POST'], allow_headers=['Content-Type'])
 

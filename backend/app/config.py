@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     chunk_overlap: int = 400
     worker_lease_seconds: int = 1800
     upload_dir: str = './data/uploads'
+    radar_scoring_dir: str = ''
     notification_webhook_url: str = ''
     notification_webhook_secret: SecretStr = SecretStr('')
     source_data_dir: str = './data/sources'
