@@ -32,7 +32,7 @@ function SourceFacts({ facts }: { facts: EventCard['display_facts'] }) {
     <summary>Сведения из источника</summary>
     <dl className="rm-source-facts">
       {tiles.map(({ label, value, metric }, index) => (
-        <div className="rm-source-fact" data-metric={metric} key={index}>
+        <div className="rm-fact" data-metric={metric} key={index}>
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>

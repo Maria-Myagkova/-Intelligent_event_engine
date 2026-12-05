@@ -355,15 +355,22 @@ function CatalogGroup({ rules }: { rules: typeof triggerCatalog }) {
     <div className="rm-section-body">
       {rules.map(rule => <details className="rm-rule" key={rule.id}>
         <summary><Badge>{rule.id}</Badge><span>{rule.name}</span><span className="rm-catalog-chevron" aria-hidden="true" /></summary>
-        <div className="rm-rule-body">
-          <p>{rule.product}</p><p className="rm-meta">{rule.condition}</p>
-          <dl className="rm-rule-details">
-            <dt>Подсегмент</dt><dd>{rule.segment}</dd>
-            <dt>Направление</dt><dd>{rule.direction} · {rule.sign.toLocaleLowerCase('ru')} сигнал</dd>
+        <dl className="rm-rule-body">
+          <div className="rm-fact rm-rule-wide rm-rule-recommendation">
+            <dt>Рекомендация</dt><dd>{rule.product}</dd>
+          </div>
+          <div className="rm-fact" data-metric="true">
             <dt>Горизонт</dt><dd>{rule.horizon}</dd>
-            <dt>Что проверять</dt><dd>{rule.measure}</dd>
-            <dt>Формула или правило</dt><dd>{rule.formula}</dd>
-            <dt>Источник</dt><dd>{rule.origin}</dd>
+          </div>
+          <div className="rm-fact">
+            <dt>Направление</dt><dd>{rule.direction} · {rule.sign.toLocaleLowerCase('ru')} сигнал</dd>
+            <dt>Подсегмент</dt><dd>{rule.segment}</dd>
+          </div>
+          <div className="rm-fact"><dt>Когда срабатывает</dt><dd>{rule.condition}</dd></div>
+          <div className="rm-fact"><dt>Что проверять</dt><dd>{rule.measure}</dd></div>
+          <div className="rm-fact rm-rule-wide"><dt>Формула или правило</dt><dd>{rule.formula}</dd></div>
+          <div className="rm-fact rm-rule-wide">
+            <dt>Источник</dt><dd><Badge>{rule.origin}</Badge></dd>
             <dt>Ссылки и места проверки</dt>
             <dd className="rm-rule-references">
               {rule.reference.split('\n').map((reference, index) => {
@@ -373,11 +380,11 @@ function CatalogGroup({ rules }: { rules: typeof triggerCatalog }) {
                   : reference}</div>
               })}
             </dd>
-            <dt>Доступность данных</dt><dd>{rule.availability}</dd>
-            <dt>Автоматизация</dt><dd>{rule.automation}</dd>
-            <dt>Перед выводом</dt><dd>{rule.checks}</dd>
-          </dl>
-        </div>
+          </div>
+          <div className="rm-fact"><dt>Доступность данных</dt><dd>{rule.availability}</dd></div>
+          <div className="rm-fact"><dt>Автоматизация</dt><dd>{rule.automation}</dd></div>
+          <div className="rm-fact rm-rule-wide"><dt>Перед выводом</dt><dd>{rule.checks}</dd></div>
+        </dl>
       </details>)}
     </div>
   </>
