@@ -1,13 +1,14 @@
+import { marketPublications } from './marketPublications'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { DateRangePicker } from './DateRangePicker'
 import type { DateRange, PeriodDays } from './DateRangePicker'
 import { sourceUrl } from './api'
 import {
-  actionFor, activityDate, dayAfter, dayKey, eventName, formatStamp, laneLabels,
+  actionFor, activityDate, dayAfter, dayKey, eventName, formatDay, formatStamp, laneLabels,
   periodStart, radarLink, radarStream,
 } from './radarData'
-import type { DataMode, EventCard, Stream } from './radarData'
+import type { EventCard, Stream } from './radarData'
 import type { EventWork } from './eventWork'
 import { triggerCatalog } from './triggerCatalog'
 
@@ -15,15 +16,14 @@ export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' |
   return <span className="rm-pill" data-tone={tone}>{children}</span>
 }
 
-function EntryLink({ id, mode, onOpen, urgent, section = 'events', children }: {
+function EntryLink({ id, onOpen, urgent, section = 'events', children }: {
   id: string
-  mode: DataMode
   onOpen: (id: string) => void
   urgent?: boolean
   section?: 'events' | 'history'
   children: ReactNode
 }) {
-  return <a href={radarLink(section, id, mode)} className={section === 'events' ? 'rm-event rm-grid' : 'rm-event rm-history-entry'}
+  return <a href={radarLink(section, id)} className={section === 'events' ? 'rm-event rm-grid' : 'rm-event rm-history-entry'}
     data-urgent={urgent} aria-haspopup="dialog" onClick={event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       event.preventDefault()
@@ -150,34 +150,35 @@ function FeedSelect({ label, value, onChange, children }: {
   </label>
 }
 
-export function Events({ work, today, mode, onOpen }: {
-  work: ReadonlyMap<string, EventWork>; today: string; mode: DataMode; onOpen: (id: string) => void
+export function Events({ work, today, onOpen }: {
+  work: ReadonlyMap<string, EventWork>; today: string; onOpen: (id: string) => void
 }) {
   const [filters, setFilters] = useState(defaultFilters)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const { query, days, range, importance, kind, status, sort } = filters
-  const [delayedQuery, setDelayedQuery] = useState('')
   const term = query.trim().toLocaleLowerCase('ru')
-  const serverQuery = mode === 'mixed' || mode === 'synthetic' ? delayedQuery : ''
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDelayedQuery(term.slice(0, 80)), 300)
-    return () => window.clearTimeout(timer)
-  }, [term])
   const presetStart = periodStart(days || 30, today)
   const since = range ? periodStart(1, range.from) : days ? presetStart : undefined
   const until = range || days ? dayAfter(range?.to ?? today) : undefined
   const rankedOnly = importance === 'Высокая' || importance === 'Средняя' || kind === 'offer' || kind === 'risk'
   const streams = useMemo(() => {
     const bounds = { since, until }
-    const stream = radarStream(null, bounds, rankedOnly, mode, serverQuery)
-    if (rankedOnly && (mode === 'real' || mode === 'sample')) return [prioritizedStream(stream)]
-    return sort === 'importance' && !rankedOnly && mode !== 'synthetic'
-      ? [stream, prioritizedStream(radarStream(null, bounds, true, mode === 'sample' ? 'sample' : 'real'))]
-      : [stream]
-  }, [since, until, mode, rankedOnly, sort, serverQuery])
+    if (rankedOnly) return [prioritizedStream(radarStream(bounds, true))]
+    const stream = radarStream(bounds)
+    const publications: Stream = async () => ({
+      items: marketPublications.filter(event => {
+        const date = Date.parse(activityDate(event))
+        return (!since || date >= Date.parse(since)) && (!until || date < Date.parse(until))
+      }),
+      next: null,
+    })
+    return sort === 'importance'
+      ? [stream, prioritizedStream(radarStream(bounds, true)), publications]
+      : [stream, publications]
+  }, [since, until, rankedOnly, sort])
   const feed = useFeed(streams)
   const visible = feed.items.map(event => {
-    const action = actionFor(event, today)
+    const action = actionFor(event)
     return { event, action, importance: action?.importance ?? 'Без оценки' as const }
   }).filter(item => {
     const { event, action } = item
@@ -244,11 +245,11 @@ export function Events({ work, today, mode, onOpen }: {
         </div>}
       </div>
       {visible.map(({ event, action, importance }) => (
-        <EntryLink key={event.id} id={event.id} mode={mode} onOpen={onOpen} urgent={action?.urgent}>
+        <EntryLink key={event.id} id={event.id} onOpen={onOpen} urgent={action?.urgent}>
           <span className="rm-stack rm-event-subject">
             <strong>{event.subject}</strong>
             <span className="rm-event-name">{eventName(event)}</span>
-            <span className="rm-meta">{event.source.name} · <time dateTime={activityDate(event)}>{formatStamp(activityDate(event))}</time></span>
+            <span className="rm-meta">{event.source.name} · <time dateTime={activityDate(event)}>{event.source.published_at_precision === 'day' ? formatDay(activityDate(event)) : formatStamp(activityDate(event))}</time></span>
           </span>
           <span className="rm-stack rm-event-action">
             {action ? <>
@@ -275,8 +276,8 @@ export function Events({ work, today, mode, onOpen }: {
   </section>
 }
 
-export function History({ work, mode, onOpen }: { work: ReadonlyMap<string, EventWork>; mode: DataMode; onOpen: (id: string) => void }) {
-  const records = Array.from(work).flatMap(([id, item]) => item.status === 'completed' ? [{ id, ...item }] : [])
+export function History({ work, onOpen }: { work: ReadonlyMap<string, EventWork>; onOpen: (id: string) => void }) {
+  const records = Array.from(work).flatMap(([id, item]) => item.status === 'completed' && !/^(?:sample:|synthetic:)/i.test(id) ? [{ id, ...item }] : [])
     .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
 
   return <section aria-labelledby="history-title">
@@ -286,7 +287,7 @@ export function History({ work, mode, onOpen }: { work: ReadonlyMap<string, Even
     </div></header>
     <div className="rm-panel">
       {records.length ? records.map(record => (
-        <EntryLink key={record.id} id={record.id} mode={mode} section="history" onOpen={onOpen}>
+        <EntryLink key={record.id} id={record.id} section="history" onOpen={onOpen}>
           <span className="rm-stack rm-history-company">
             <strong>{record.subject}</strong>
             <span className="rm-event-name">{record.title}</span>
@@ -300,7 +301,7 @@ export function History({ work, mode, onOpen }: { work: ReadonlyMap<string, Even
       )) : <div className="rm-empty">
         <h3>Завершённых событий пока нет</h3>
         <p>Откройте карточку события, чтобы завершить работу и записать итог.</p>
-        <a href={radarLink('events', undefined, mode)}>Перейти к ленте</a>
+        <a href={radarLink('events', undefined)}>Перейти к ленте</a>
       </div>}
     </div>
   </section>
@@ -328,9 +329,9 @@ const categoryIcons: Record<string, string> = {
 const pluralRules = new Intl.PluralRules('ru')
 const triggerNouns = { one: 'триггер', few: 'триггера', many: 'триггеров', other: 'триггеров' }
 
-function CatalogGroup({ rules, mode }: { rules: typeof triggerCatalog; mode: DataMode }) {
+function CatalogGroup({ rules }: { rules: typeof triggerCatalog }) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle')
-  const link = new URL(radarLink('catalog', rules[0].id, mode), window.location.href).href
+  const link = new URL(radarLink('catalog', rules[0].id), window.location.href).href
 
   async function copyGroupLink() {
     try {
@@ -388,7 +389,7 @@ function CatalogGroup({ rules, mode }: { rules: typeof triggerCatalog; mode: Dat
 
 const catalogGroups = Array.from(categories, ([name, rules]) => ({ name, rules, id: rules[0].id }))
 
-export function Catalog({ groupId, mode, onGroupChange }: { groupId?: string; mode: DataMode; onGroupChange: (id: string) => void }) {
+export function Catalog({ groupId, onGroupChange }: { groupId?: string; onGroupChange: (id: string) => void }) {
   const rulesTitle = useRef<HTMLHeadingElement>(null)
   const selected = catalogGroups.find(group => group.id === groupId)
     ?? catalogGroups.find(group => group.name === 'Контракты и закупки') ?? catalogGroups[0]
@@ -427,7 +428,7 @@ export function Catalog({ groupId, mode, onGroupChange }: { groupId?: string; mo
             document.getElementById('catalog-groups-title')?.focus()
           }}>К группам</button>
         </header>
-        <CatalogGroup key={selected.id} rules={selected.rules} mode={mode} />
+        <CatalogGroup key={selected.id} rules={selected.rules} />
       </section>
     </div>
   </section>
