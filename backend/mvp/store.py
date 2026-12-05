@@ -10,6 +10,15 @@ import sqlite3
 from .domain import Company, Event, MSK, now, signature, source_evidence, source_links
 from .rules import TRIGGER_BY_KIND, recommend, refine_with_history
 
+SNAPSHOT_SERIES = {
+    'tax_debt': 'tax_debt',
+    'tax_debt_appeared': 'tax_debt',
+    'tax_debt_change': 'tax_debt',
+    'tax_debt_decreased': 'tax_debt',
+    'financial_snapshot': 'financial_snapshot',
+    'headcount_snapshot': 'headcount_snapshot',
+}
+
 def write_json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
@@ -24,13 +33,34 @@ def visible_facts(data):
             if k[:1].isupper() and v is not None and v != ""]
 
 
-def timeline(history):
+def snapshot_day(item):
+    return item.occurred or item.published
+
+
+def snapshot_order(item):
+    return snapshot_day(item), item.kind != 'tax_debt', item.published
+
+
+def timeline(history, current=None):
+    current_series = SNAPSHOT_SERIES.get(current.kind) if current else None
+    latest = {}
+    for item in history:
+        series = SNAPSHOT_SERIES.get(item.kind)
+        if not series:
+            continue
+        if series == current_series and snapshot_day(item) == snapshot_day(current):
+            continue
+        if series not in latest or snapshot_order(item) > snapshot_order(latest[series]):
+            latest[series] = item
+
+    selected = {item.key for item in latest.values()}
+    distinct = [item for item in history if item.kind not in SNAPSHOT_SERIES or item.key in selected]
     return [
         {'id': item.key, 'title': item.title, 'type': item.kind,
          'stage': item.facts.get('claim_stage', item.stage), 'date': item.published, 'occurred': item.occurred,
          'source': item.source, 'url': source_links(item.url)['url'], 'role': item.facts.get('Роль'),
          'excerpt': item.evidence[0]['quote'] if item.facts.get('text_finding') else None}
-        for item in history[:20]
+        for item in distinct[:20]
     ]
 
 def card(event, observed, current, *, today=None, history=()):
@@ -191,7 +221,7 @@ class Store:
             check = db.execute('SELECT * FROM company_checks WHERE inn=?', (inn,)).fetchone()
         history = [item for item in history if item.key != event.key]
         result = card(event, row['observed'], self.companies(), history=history)
-        result['company_history'] = timeline(history)
+        result['company_history'] = timeline(history, current=event)
         result['company_check'] = ({'status': check['status'], 'checked_at': check['checked_at'],
                                    'report': json.loads(check['report'] or '{}')} if check else {'status': 'idle'})
         return result

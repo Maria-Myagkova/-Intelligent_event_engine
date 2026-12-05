@@ -8,7 +8,7 @@ from backend.mvp.company_check import extract_context
 from backend.mvp.domain import Company, Event, MSK
 from backend.mvp.main import create_app
 from backend.mvp.rules import recommend
-from backend.mvp.store import Store
+from backend.mvp.store import Store, timeline
 
 
 def test_existing_company_card_exposes_independent_sources(tmp_path):
@@ -26,6 +26,25 @@ def test_existing_company_card_exposes_independent_sources(tmp_path):
         assert all(not item['url'].endswith('.zip') for item in history_by_inn)
         assert client.get('/api/v1/radar/companies/0000000000/history').status_code == 404
         assert client.post(f'/api/v1/radar/company-checks/{key}').status_code == 409
+
+
+def test_history_keeps_one_snapshot_per_series_and_distinct_support_records():
+    def record(key, kind, published, occurred=None):
+        return Event(key, kind, kind, 'Описание', 'ФНС', 'https://www.nalog.gov.ru/', published, occurred)
+
+    november = record('debt-november', 'tax_debt', '2026-11-25', '2026-11-01')
+    raised = record('debt-raised', 'tax_debt_change', '2026-11-25', '2026-11-01')
+    october = record('debt-october', 'tax_debt', '2026-10-25', '2026-10-01')
+    recent_financial = record('finance-new', 'financial_snapshot', '2026-11-25', '2025-12-31')
+    old_financial = record('finance-old', 'financial_snapshot', '2026-07-01', '2024-12-31')
+    grant_a = record('grant-a', 'grant_support', '2026-11-15')
+    grant_b = record('grant-b', 'grant_support', '2026-11-15')
+    history = [november, raised, recent_financial, grant_a, grant_b, october, old_financial]
+
+    assert [item['id'] for item in timeline(history)] == ['debt-raised', 'finance-new', 'grant-a', 'grant-b']
+    assert [item['id'] for item in timeline(history[1:], current=november)] == [
+        'finance-new', 'grant-a', 'grant-b', 'debt-october',
+    ]
 
 
 def test_new_signal_queues_once_and_only_matching_project_changes_guidance(tmp_path):
