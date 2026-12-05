@@ -10,6 +10,7 @@ import re
 
 import httpx
 
+from .company_check import check_company
 from .domain import Company, Event, MSK, iso_day, signature
 from .public_feeds import collect_naurr, public_directory, resolve_directory_company
 from .sources import (
@@ -352,10 +353,15 @@ class Scheduler:
     def loop(self):
         pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="radar-source")
         debt_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="radar-archives")
+        company_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="radar-company")
+        company_task = None
         due = dict.fromkeys(self.jobs, 0.0)
         pending = {}
         try:
             while not self.stop.is_set():
+                if company_task is None or company_task.done():
+                    if job := self.collector.store.claim_company_check():
+                        company_task = company_pool.submit(self.run_company_check, job)
                 manual = self.manual.is_set()
                 self.manual.clear()
                 for name, (interval, fn) in self.jobs.items():
@@ -378,3 +384,12 @@ class Scheduler:
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
             debt_pool.shutdown(wait=False, cancel_futures=True)
+            company_pool.shutdown(wait=False, cancel_futures=True)
+
+    def run_company_check(self, job):
+        try:
+            status, report = check_company(self.collector.store, job)
+        except Exception as error:
+            LOGGER.error('Company check failed for %s (%s)', job['inn'], type(error).__name__)
+            status, report = 'error', {'message': 'Проверка прервалась. Её можно повторить из карточки.'}
+        self.collector.store.finish_company_check(job, status, report)

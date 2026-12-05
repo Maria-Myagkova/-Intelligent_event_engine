@@ -1,14 +1,14 @@
 
 from contextlib import contextmanager
 from dataclasses import asdict, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import json
 import re
 import sqlite3
 
 from .domain import Company, Event, MSK, now, signature, source_evidence, source_links
-from .rules import TRIGGER_BY_KIND, recommend
+from .rules import TRIGGER_BY_KIND, recommend, refine_with_history
 
 def write_json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
@@ -23,11 +23,11 @@ def visible_facts(data):
     return [{"label": k, "value": v} for k, v in data.items()
             if k[:1].isupper() and v is not None and v != ""]
 
-def card(event, observed, current, *, today=None):
+def card(event, observed, current, *, today=None, history=()):
     if event.company and event.company.inn in current:
         event = replace(event, company=current[event.company.inn])
     company = event.company
-    action = recommend(event, today=today)
+    action = refine_with_history(event, recommend(event, today=today), history)
     ready = bool(company and company.active and event.stage != "review")
     lane = "market" if event.scope == "market" else "ready" if ready else "review"
     reasons = list(event.notes)
@@ -74,6 +74,7 @@ class Store:
                   changed TEXT NOT NULL, revision TEXT NOT NULL, body TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS events_published ON events(published DESC);
+                CREATE INDEX IF NOT EXISTS events_company ON events(json_extract(body, '$.company.inn'), published DESC);
                 CREATE TABLE IF NOT EXISTS notifications (
                   id INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL,
                   business_key TEXT NOT NULL UNIQUE, body TEXT NOT NULL,
@@ -82,6 +83,10 @@ class Store:
                 CREATE TABLE IF NOT EXISTS sources (
                   id TEXT PRIMARY KEY, last_attempt TEXT, last_success TEXT, status TEXT NOT NULL,
                   records INTEGER, detail TEXT, version TEXT
+                );
+                CREATE TABLE IF NOT EXISTS company_checks (
+                  inn TEXT PRIMARY KEY, event_id TEXT NOT NULL, status TEXT NOT NULL,
+                  queued_at TEXT NOT NULL, started_at TEXT, checked_at TEXT, report TEXT
                 );
             """)
 
@@ -138,14 +143,78 @@ class Store:
         sql += " ORDER BY published DESC, observed DESC, id ASC"
         with self.connection() as db:
             rows = db.execute(sql, args).fetchall()
-        cards = [card(decode_event(r["body"]), r["observed"], current) for r in rows]
+            funding = {}
+            for row in db.execute("""SELECT body FROM events WHERE json_extract(body, '$.facts.funding_received') = 1
+                                     AND published >= ?""", ((datetime.now(MSK).date() - timedelta(days=365)).isoformat(),)):
+                item = decode_event(row['body'])
+                if item.company:
+                    funding.setdefault(item.company.inn, []).append(item)
+        entries = [(decode_event(row['body']), row['observed']) for row in rows]
+        cards = [card(item, observed, current, history=funding.get(item.company.inn, ()) if item.company else ())
+                 for item, observed in entries]
         return [item for item in cards if (not lane or item["lane"] == lane)
                 and (not kind or item["event_type"] == kind) and (not signals or item["action"])]
+
+    def _company_history(self, db, inn, minimum):
+        rows = db.execute("""SELECT body FROM events WHERE json_extract(body, '$.company.inn') = ?
+                             AND published >= ? ORDER BY published DESC, id""", (inn, minimum))
+        return [decode_event(row['body']) for row in rows]
 
     def event(self, key):
         with self.connection() as db:
             row = db.execute("SELECT * FROM events WHERE id=?", (key,)).fetchone()
-        return card(decode_event(row["body"]), row["observed"], self.companies()) if row else None
+            if not row:
+                return None
+            event = decode_event(row['body'])
+            if not event.company:
+                return card(event, row['observed'], {})
+            inn = event.company.inn
+            history = self._company_history(db, inn, (datetime.now(MSK).date() - timedelta(days=365)).isoformat())
+            check = db.execute('SELECT * FROM company_checks WHERE inn=?', (inn,)).fetchone()
+        history = [item for item in history if item.key != event.key]
+        result = card(event, row['observed'], self.companies(), history=history)
+        result['company_history'] = [
+            {'id': item.key, 'title': item.title, 'type': item.kind,
+             'stage': item.facts.get('claim_stage', item.stage), 'date': item.published, 'occurred': item.occurred,
+             'source': item.source, 'url': source_links(item.url)['url'],
+             'role': item.facts.get('Роль'),
+             'excerpt': item.evidence[0]['quote'] if item.facts.get('text_finding') else None}
+            for item in history[:20]
+        ]
+        result['company_check'] = ({'status': check['status'], 'checked_at': check['checked_at'],
+                                   'report': json.loads(check['report'] or '{}')} if check else {'status': 'idle'})
+        return result
+
+    def queue_company_check(self, inn, event_id, *, db=None, force=False):
+        if db is None:
+            with self.connection() as connection:
+                connection.execute('BEGIN IMMEDIATE')
+                return self.queue_company_check(inn, event_id, db=connection, force=force)
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec='seconds')
+        return bool(db.execute("""
+            INSERT INTO company_checks(inn,event_id,status,queued_at) VALUES (?,?,'queued',?)
+            ON CONFLICT(inn) DO UPDATE SET event_id=excluded.event_id,status='queued',queued_at=excluded.queued_at
+            WHERE company_checks.status NOT IN ('queued','running')
+              AND (? OR company_checks.queued_at <= ?)
+            """, (inn, event_id, now(), force, cutoff)).rowcount)
+
+    def claim_company_check(self):
+        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat(timespec='seconds')
+        with self.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("""SELECT inn,event_id FROM company_checks WHERE status='queued'
+                                OR (status='running' AND started_at < ?) ORDER BY queued_at LIMIT 1""", (cutoff,)).fetchone()
+            if not row:
+                return None
+            started = now()
+            db.execute("UPDATE company_checks SET status='running',started_at=? WHERE inn=?", (started, row['inn']))
+            return {**dict(row), 'started': started}
+
+    def finish_company_check(self, job, status, report):
+        with self.connection() as db:
+            db.execute("""UPDATE company_checks SET status=?,checked_at=?,report=?
+                          WHERE inn=? AND started_at=? AND status='running'""",
+                       (status, now(), write_json(report), job['inn'], job['started']))
 
     def has_event(self, key):
         with self.connection() as db:
@@ -179,6 +248,8 @@ class Store:
             factual_update = event.stage == "fact" and event.kind in {
                 "expansion", "deployment", "pilot_completed", "grant_support", "support_awarded",
             } and 0 <= news_age <= 45
+            if notify and event.company and event.company.active and (factual_update or (action and 0 <= news_age <= 45)):
+                self.queue_company_check(event.company.inn, event.key, db=db)
             if notify and event.company and event.company.active and (action or factual_update):
                 key = signature([event.episode or event.key, event.company.inn, event.stage,
                                  action["rule"]["id"] if action else event.kind,

@@ -587,3 +587,7 @@
 }
 .rm-products { display: grid; gap: .8rem; margin-block: 1rem; padding-left: 1.5rem; }
 .rm-products li p { margin: .25rem 0; }
+#radar-manager .rm-company-history-items {list-style:none;margin:0;padding:0}
+#radar-manager .rm-company-history-items li {border-top:1px solid #dbe3ee;padding-block:.8rem}
+#radar-manager .rm-company-history-items p {margin:.2rem 0}
+#radar-manager .rm-company-history .rm-toolbar {flex-wrap:wrap;gap:.6rem}

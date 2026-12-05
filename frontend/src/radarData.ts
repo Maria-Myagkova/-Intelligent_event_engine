@@ -16,6 +16,17 @@ type Company = {
   okved_main?: string | null
   source?: { url: string; xml_file: string; record_id: string }
 }
+type CompanyCheck = {
+  enabled?: boolean
+  status: 'idle' | 'queued' | 'running' | 'ready' | 'partial' | 'error'
+  checked_at?: string | null
+  report?: {
+    sources?: { name: string; status: string; found: number }[]
+    model?: 'used' | 'disabled' | 'limited' | 'unavailable' | 'no_text'
+    findings?: number
+    message?: string
+  }
+}
 export type EventCard = {
   id: string
   title?: string
@@ -48,6 +59,9 @@ export type EventCard = {
     candidates?: { inn: string; name: string; region: string }[]
   }
   evidence?: Proof[]
+  company_check?: CompanyCheck
+  company_history?: { id: string; title: string; type: string; stage: string; date: string;
+    occurred?: string | null; url: string; source: string; excerpt?: string | null; role?: string | null }[]
   context?: { title: string; date: string | null; value?: string; currency?: string; url: string }[]
 }
 export const laneLabels: Record<Lane, string> = {
@@ -185,6 +199,7 @@ export type ManagerAction = {
   rule: { id: string; name: string; product: string; checks: string }
   kind: 'risk' | 'offer'; importance: 'Высокая' | 'Средняя'; urgency: string; urgent: boolean
   next: string; why: string; products: Recommendation[]
+  context_evidence?: { url: string; source: string }
 }
 
 export const actionFor = (event: EventCard) => event.action ?? null

@@ -2,7 +2,7 @@
 from datetime import date, datetime
 import re
 
-from .domain import Event, MSK
+from .domain import Event, MSK, source_links
 
 BANK = "https://www.psbank.ru/business"
 PRODUCTS = {
@@ -33,6 +33,32 @@ def action(rule_id, name, why, next_step, products=(), risk=False, urgent=False)
         "why": why,
         "products": ranked,
     }
+
+def project_ids(text):
+    return set(re.findall(r'проект\w*\s*(?:№|номер)\s*([\w/-]*\d[\w/-]*)', text, re.I))
+
+
+def refine_with_history(event, recommendation, history):
+    if not recommendation or recommendation['kind'] != 'offer' or event.kind != 'investment_plan':
+        return recommendation
+    project = event.facts.get('project_id')
+    evidence = ' '.join(item['quote'] for item in event.evidence)
+    for related in history:
+        if not related.facts.get('funding_received') or related.company.inn != event.company.inn:
+            continue
+        reference = related.facts.get('project_id')
+        same_project = ((event.episode and event.episode == related.episode)
+                        or (reference and (reference == project or reference in project_ids(evidence))))
+        if same_project:
+            recommendation['next'] = 'Сверить уже полученное финансирование и уточнить остаток бюджета по этому проекту.'
+            recommendation['why'] += ' По этому проекту есть подтверждение полученного финансирования.'
+            recommendation['rule']['checks'] = recommendation['next']
+            recommendation['context_evidence'] = {'url': source_links(related.url)['url'], 'source': related.source}
+            for product in recommendation['products']:
+                product['check'] = f"{recommendation['next']} {product['check']}"
+            break
+    return recommendation
+
 
 def recommend(event: Event, today: date | None = None):
     if not event.company or not event.company.active or event.stage in {"review", "context"}:

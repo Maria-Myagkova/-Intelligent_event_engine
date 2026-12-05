@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { sourceUrl } from './api'
+import { api, sourceUrl } from './api'
 import { Badge } from './Radar'
 import { actionFor, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
@@ -147,6 +147,72 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
   </section>
 }
 
+function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => void }) {
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const check = event.company_check
+  const history = event.company_history ?? []
+  if (!check) return null
+  const checking = check.status === 'queued' || check.status === 'running'
+  const messages = {
+    idle: 'Показаны сведения, уже собранные Радаром.',
+    queued: 'Проверка источников в очереди.',
+    running: 'Проверяем источники компании…',
+    ready: 'Источники проверены.',
+    partial: 'Проверка завершена с частичным охватом.',
+    error: 'Проверку завершить не удалось.',
+  }
+  const model = check.report?.model
+  const modelMessage = model === 'used' ? `DeepSeek добавил записей: ${check.report?.findings ?? 0}.`
+    : model === 'limited' ? 'DeepSeek временно ограничил запросы.'
+    : model === 'unavailable' ? 'DeepSeek временно недоступен.'
+    : model === 'disabled' ? 'DeepSeek не настроен.' : ''
+
+  async function requestCheck() {
+    setSending(true)
+    setError('')
+    try {
+      await api(`/api/v1/radar/company-checks/${encodeURIComponent(event.id)}`, { method: 'POST' })
+      refresh()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Не удалось запустить проверку')
+    } finally { setSending(false) }
+  }
+
+  function renderEntries(rows: typeof history) {
+    return <ul className="rm-company-history-items">{rows.map(item => <li key={item.id}>
+      <strong>{item.title}</strong>
+      <p className="rm-meta">{item.source} · {formatDay(item.date)}
+        {item.stage === 'plan' ? ' · План' : item.stage === 'review' ? ' · Требует проверки' : ''}
+        {item.role && ` · ${item.role}`}
+        {item.occurred && item.occurred !== item.date && ` · Событие ${formatDay(item.occurred)}`}
+      </p>
+      {item.excerpt && <blockquote>{item.excerpt}</blockquote>}
+      <SourceLink url={item.url} />
+    </li>)}</ul>
+  }
+
+  return <section className="rm-panel rm-company-history" aria-labelledby="company-history-title">
+    <div className="rm-toolbar">
+      <h2 id="company-history-title">История компании</h2>
+      {check.enabled && <button type="button" className="rm-secondary" disabled={checking || sending}
+        onClick={() => void requestCheck()}>Проверить свежие данные</button>}
+    </div>
+    <p role="status" className="rm-meta">{messages[check.status]} {check.checked_at && ` ${formatStamp(check.checked_at)}.`} {modelMessage}</p>
+    {error && <p role="alert">{error}</p>}
+    {check.report?.message && <p>{check.report.message}</p>}
+    {history.length > 0 ? renderEntries(history.slice(0, 5)) : <p>В базе пока нет других событий по этому ИНН.</p>}
+    {history.length > 5 && <details><summary>Ещё события ({history.length - 5})</summary>{renderEntries(history.slice(5))}</details>}
+    {!!check.report?.sources?.length && <details>
+      <summary>Результаты проверки источников</summary>
+      <ul>{check.report.sources.map((source, index) => <li key={`${source.name}:${index}`}>
+        {source.name} · {source.status === 'ok' ? `Найдено ${source.found}`
+          : source.status === 'limited' ? `Найдено ${source.found}, охват частичный` : 'Источник временно недоступен'}
+      </li>)}</ul>
+    </details>}
+  </section>
+}
+
 export function EventDetail({ onClose, ...detail }: Parameters<typeof EventDetailBody>[0] & { onClose: () => void }) {
   const drawer = useRef<HTMLDialogElement>(null)
 
@@ -254,6 +320,12 @@ function EventDetailBody({ id, work, onWorkChange }: {
     })
     return () => request.abort()
   }, [id, attempt])
+  const checkStatus = event?.company_check?.status
+  useEffect(() => {
+    if (checkStatus !== 'queued' && checkStatus !== 'running') return
+    const timer = window.setTimeout(() => setAttempt(value => value + 1), 2500)
+    return () => window.clearTimeout(timer)
+  }, [attempt, checkStatus])
 
   if (!event) return <section className="rm-case">
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
@@ -294,6 +366,8 @@ function EventDetailBody({ id, work, onWorkChange }: {
           ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация.'
             : 'Откройте источник и проверьте, достаточно ли данных для продуктового правила.'}</p>}
+      {action?.context_evidence && <SourceLink url={action.context_evidence.url}
+        label={`Подтверждение финансирования · ${action.context_evidence.source}`} />}
       {action?.products.length ? <ol className="rm-products">
         {action.products.map(product => <li key={product.id}>
           <strong>{product.name}</strong><p>{product.reason}</p>
@@ -309,6 +383,7 @@ function EventDetailBody({ id, work, onWorkChange }: {
         <ShareDialog event={event} action={action} />
       </div>
     </section>
+    <CompanyHistory event={event} refresh={() => setAttempt(value => value + 1)} />
     <Sources event={event} action={action} />
   </section>
 }
