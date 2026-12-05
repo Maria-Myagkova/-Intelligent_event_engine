@@ -1,89 +1,108 @@
-@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@750;800&display=swap');
+@font-face {
+  font-family: Manrope;
+  src: url('./fonts/manrope-cyrillic.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: Manrope;
+  src: url('./fonts/manrope-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
   #radar-manager {
-    --violet:#3022af; --violet-deep:#231876; --ink:#171444; --muted:#574e71; --lav:#f2eefc; --soft:#faf8ff; --line:#e4ddf3; --white:#fff;
+    --violet:#3021ae; --violet-deep:#231876; --ink:#181443; --muted:#554e6d; --lav:#f1edfc; --soft:#f9f7fe; --line:#e4ddf3; --white:#fff;
     --orange:#ff682f; --peach:#ffe4d5; --rust:#8a341b; --green:#245c46; --mint:#e7f4ed; --rose:#fae8ee; --berry:#8e2d4d;
     --radius:24px;
     --radius-large:32px;
     --radius-control:16px;
-    --control-height:50px;
-    --text-size:18px;
+    --control-height:48px;
+    --text-size:17px;
     --label-size:16px;
     --caption-size:15px;
+    --weight-body:550;
+    --weight-label:700;
+    --weight-heading:750;
+    display:grid; grid-template-columns:244px minmax(0,1fr);
     background:var(--lav); color:var(--ink); color-scheme:light; min-height:100vh;
-    font:400 var(--text-size)/1.5 'Golos Text',system-ui,sans-serif; text-align:left;
+    font:var(--weight-body) var(--text-size)/1.5 Manrope,system-ui,sans-serif; text-align:left;
+    -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums;
   }
   #radar-manager *, #radar-manager *::before, #radar-manager *::after {box-sizing:border-box}
   #radar-manager [hidden] {display:none!important}
   #radar-manager :is(h1,h2,h3,p) {margin:0;color:inherit}
-  #radar-manager h1 {font:800 clamp(30px,4.3vw,54px)/1.13 'Unbounded','Arial Black',system-ui,sans-serif;letter-spacing:-.043em;overflow-wrap:anywhere}
-  #radar-manager h2 {font-size:clamp(21px,2.1vw,26px);font-weight:700;line-height:1.25;letter-spacing:-.022em}
-  #radar-manager h3 {font-size:18px;font-weight:700;line-height:1.3}
+  #radar-manager h1 {font-size:clamp(32px,3.8vw,48px);font-weight:800;line-height:1.13;letter-spacing:-.045em;overflow-wrap:anywhere;text-wrap:balance}
+  #radar-manager h2 {font-size:clamp(21px,2.1vw,26px);font-weight:var(--weight-heading);line-height:1.25;letter-spacing:-.022em}
+  #radar-manager h3 {font-size:18px;font-weight:var(--weight-heading);line-height:1.3}
   #radar-manager :is(button,input,select,textarea) {font:inherit;color:inherit}
   #radar-manager :focus-visible {outline:2px solid #7864d9;outline-offset:3px}
-  #radar-manager .rm-top {display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;padding:14px clamp(16px,3vw,36px);background:var(--white);border-bottom:1px solid var(--line)}
-  #radar-manager .rm-brand {display:flex;align-items:center;gap:10px;font-size:clamp(22px,2.1vw,27px);font-weight:750;letter-spacing:-.04em;white-space:nowrap}
-  #radar-manager .rm-mark {position:relative;width:26px;height:26px;background:var(--violet);border-radius:9px}
-  #radar-manager .rm-mark::before {content:'';position:absolute;inset:5px;border:2px solid white;border-right-color:var(--orange);border-radius:50%}
-  #radar-manager .rm-mark::after {content:'';position:absolute;left:11px;top:11px;width:9px;height:2px;background:var(--orange);transform:rotate(-45deg);transform-origin:left center}
-  #radar-manager .rm-top nav {display:flex;flex-wrap:wrap;gap:4px;max-width:100%}
-  #radar-manager .rm-top nav a {display:inline-flex;align-items:center;background:transparent;border-radius:var(--radius-control);padding:9px 13px;min-height:var(--control-height);font-size:var(--label-size);font-weight:650}
-  #radar-manager .rm-top nav a:hover, #radar-manager .rm-top nav a[aria-current="page"] {background:var(--lav);color:var(--violet-deep)}
-  #radar-manager :is(.rm-brand,.rm-top nav a,.rm-signal,.rm-event,.rm-back) {color:inherit;text-decoration:none}
-  #radar-manager .rm-segment {margin-left:auto;background:var(--lav);padding:7px 13px;border-radius:999px;color:var(--violet-deep);font-size:var(--caption-size);font-weight:650}
-  #radar-manager .rm-main {max-width:1440px;width:100%;margin-inline:auto;padding:clamp(16px,2.8vw,38px)}
-  #radar-manager .rm-title {display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin:0 0 22px}
+  #radar-manager .rm-sidebar {display:flex;flex-direction:column;align-self:start;position:sticky;top:0;min-height:100dvh;padding:28px 16px 20px;gap:32px;background:var(--white);border-right:1px solid var(--line)}
+  #radar-manager .rm-brand {display:flex;align-items:center;gap:10px;padding:0 8px;font-size:25px;font-weight:800;letter-spacing:-.05em;white-space:nowrap}
+  #radar-manager .rm-mark {position:relative;width:32px;height:32px;flex:none;background:var(--violet);border-radius:10px}
+  #radar-manager .rm-mark::before {content:'';position:absolute;inset:7px;border:2px solid var(--white);border-right-color:var(--orange);border-radius:50%}
+  #radar-manager .rm-mark::after {content:'';position:absolute;left:15px;top:15px;width:10px;height:2px;background:var(--orange);transform:rotate(-45deg);transform-origin:left center}
+  #radar-manager .rm-sidebar nav {display:grid;gap:6px}
+  #radar-manager .rm-sidebar nav a {display:flex;align-items:center;gap:12px;border-radius:var(--radius-control);padding:8px 12px;min-height:var(--control-height);font-size:var(--label-size);font-weight:var(--weight-heading);line-height:1.25}
+  #radar-manager .rm-sidebar nav a:hover {background:var(--lav);color:var(--violet-deep)}
+  #radar-manager .rm-sidebar nav a[aria-current="page"] {background:var(--violet);color:var(--white)}
+  #radar-manager .rm-nav-icon {display:grid;place-items:center;inline-size:20px;block-size:20px;flex:none}
+  #radar-manager .rm-nav-icon::before {content:'';width:16px;height:16px;border:1.5px solid currentColor;border-radius:4px}
+  #radar-manager .rm-nav-icon[data-icon="events"]::before {background:linear-gradient(currentColor,currentColor) center 4px / 8px 1.5px no-repeat,linear-gradient(currentColor,currentColor) center 8px / 8px 1.5px no-repeat}
+  #radar-manager .rm-nav-icon[data-icon="history"]::before {border-radius:50%;background:linear-gradient(currentColor,currentColor) 50% 30% / 1.5px 5px no-repeat,linear-gradient(currentColor,currentColor) 65% 58% / 4px 1.5px no-repeat}
+  #radar-manager .rm-nav-icon[data-icon="catalog"]::before {background:linear-gradient(currentColor,currentColor) center / 1.5px 100% no-repeat,linear-gradient(currentColor,currentColor) center / 100% 1.5px no-repeat}
+  #radar-manager :is(.rm-brand,.rm-sidebar nav a,.rm-event) {color:inherit;text-decoration:none}
+  #radar-manager .rm-segment {display:grid;gap:4px;margin-top:auto;padding:12px;background:var(--lav);border-radius:var(--radius-control);font-size:14px;line-height:1.45}
+  #radar-manager .rm-segment span {color:var(--muted);font-size:13px;font-weight:var(--weight-label)}
+  #radar-manager .rm-main {max-width:1440px;min-width:0;width:100%;margin-inline:auto;padding:clamp(20px,3.2vw,48px)}
+  #radar-manager .rm-title {display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin:0 0 24px}
   #radar-manager .rm-title p {margin-top:8px;font-size:var(--text-size);color:var(--muted)}
-  #radar-manager .rm-signals-head {align-items:baseline;gap:6px 14px;margin-bottom:0}
-  #radar-manager .rm-signals-head h1 {font-size:clamp(26px,2.5vw,34px)}
   #radar-manager .rm-meta {color:var(--muted);font-size:var(--caption-size);line-height:1.5}
-  #radar-manager .rm-quick {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 20px}
-  #radar-manager .rm-quick button {display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:13px 15px;min-height:76px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);text-align:left;font-size:var(--label-size);font-weight:650}
-  #radar-manager .rm-quick button:hover, #radar-manager .rm-quick button[aria-pressed="true"] {border-color:#9c89e4;background:var(--soft)}
-  #radar-manager .rm-quick strong {display:grid;place-items:center;min-width:42px;height:42px;padding-inline:5px;border-radius:14px;background:var(--lav);color:var(--violet-deep);font-size:21px}
-  #radar-manager .rm-quick [data-quick="today"] strong {background:var(--peach);color:var(--rust)}
-  #radar-manager .rm-quick [data-quick="risk"] strong {background:var(--rose);color:var(--berry)}
   #radar-manager .rm-panel {background:var(--white);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
   #radar-manager .rm-inline {display:flex;flex-wrap:wrap;align-items:center;gap:9px}
   #radar-manager .rm-toolbar {display:flex;justify-content:space-between;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:clamp(14px,2vw,22px)}
   #radar-manager .rm-count {font-size:var(--caption-size);padding:2px 9px;border-radius:999px;color:var(--muted);background:var(--lav)}
   #radar-manager :is(input,textarea,select) {border:1px solid #d5caed;background:var(--white);border-radius:var(--radius-control);min-width:0;max-width:100%;padding:9px 12px;min-height:var(--control-height);font-size:var(--label-size)}
+  #radar-manager :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
   #radar-manager select {appearance:auto}
   #radar-manager input {width:220px}
-  #radar-manager .rm-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) minmax(0,.77fr) minmax(14px,auto);gap:10px 16px}
-  #radar-manager .rm-columns {background:var(--soft);border-block:1px solid var(--line);color:var(--muted);padding:10px clamp(14px,2vw,22px);font-size:var(--caption-size);font-weight:650}
-  #radar-manager .rm-signal {width:100%;border:0;background:var(--white);text-align:left;padding:16px clamp(14px,2vw,22px);align-items:center;border-bottom:1px solid var(--line)}
-  #radar-manager .rm-signal:last-child {border-bottom:0;border-radius:0 0 var(--radius) var(--radius)}
-  #radar-manager .rm-signal:hover, #radar-manager .rm-event:hover {background:var(--soft)}
-  #radar-manager .rm-signal[data-urgent="true"] {box-shadow:inset 3px 0 var(--orange)}
-  #radar-manager :is(.rm-signal,.rm-event) strong {display:block;font-size:var(--text-size);line-height:1.32}
+  #radar-manager .rm-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) minmax(0,.77fr) 32px;gap:10px 16px}
+  #radar-manager .rm-columns {background:var(--soft);border-block:1px solid var(--line);color:var(--muted);padding:10px clamp(14px,2vw,22px);font-size:var(--caption-size);font-weight:var(--weight-label)}
+  #radar-manager .rm-event:focus-visible {outline-offset:-3px}
+  #radar-manager .rm-event strong {display:block;font-size:var(--text-size);font-weight:var(--weight-heading);line-height:1.32}
   #radar-manager .rm-stack {display:grid;justify-items:start;gap:5px;min-width:0;overflow-wrap:anywhere}
   #radar-manager .rm-pills {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  #radar-manager .rm-pill {display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:var(--lav);color:var(--violet-deep);font-size:14px;line-height:1.35;font-weight:650}
+  #radar-manager .rm-pill {display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:var(--lav);color:var(--violet-deep);font-size:14px;line-height:1.35;font-weight:var(--weight-label)}
   #radar-manager .rm-pill[data-tone="warm"] {background:var(--peach);color:var(--rust)}
   #radar-manager .rm-pill[data-tone="risk"] {background:var(--rose);color:var(--berry)}
   #radar-manager .rm-pill[data-tone="ok"] {background:var(--mint);color:var(--green)}
-  #radar-manager .rm-arrow {color:var(--violet-deep);font-size:25px;line-height:1}
-  #radar-manager .rm-back {display:inline-flex;align-items:center;border:0;background:none;color:var(--violet-deep);font-size:var(--label-size);min-height:var(--control-height);padding:5px 0;margin-bottom:9px;font-weight:650}
-  #radar-manager :is(.rm-primary,.rm-secondary) {min-height:var(--control-height);border-radius:var(--radius-control);padding:8px 15px;border:1px solid transparent;font-size:var(--label-size);font-weight:680;white-space:normal}
+  #radar-manager .rm-pill[data-tone="neutral"] {background:var(--soft);color:var(--muted)}
+  #radar-manager .rm-arrow {display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--lav);color:var(--violet-deep);font-size:25px;line-height:1}
+  #radar-manager .rm-event:hover .rm-arrow {background:var(--violet);color:var(--white)}
+  #radar-manager :is(.rm-primary,.rm-secondary) {min-height:var(--control-height);border-radius:var(--radius-control);padding:8px 15px;border:1px solid transparent;font-size:var(--label-size);font-weight:var(--weight-heading);white-space:normal}
   #radar-manager .rm-primary {background:var(--orange);color:var(--ink)}
   #radar-manager .rm-primary:hover {filter:brightness(1.05)}
   #radar-manager .rm-secondary {background:var(--white);border-color:#d5caed;color:var(--violet-deep)}
   #radar-manager .rm-secondary:hover, #radar-manager .rm-secondary[aria-pressed="true"] {background:var(--lav)}
-  #radar-manager .rm-case {max-width:900px;margin-inline:auto}
-  #radar-manager .rm-case-title {display:block;margin-bottom:24px}
-  #radar-manager .rm-case-title h1 {font-size:clamp(29px,4.1vw,46px);max-width:26ch}
-  #radar-manager .rm-case-title p {font-size:clamp(18px,2vw,21px);margin-top:10px}
+  #radar-manager .rm-case-title {display:block;margin-bottom:20px}
+  #radar-manager .rm-case-title h2 {max-width:26ch;font-size:clamp(29px,3vw,38px);text-wrap:balance;overflow-wrap:anywhere}
+  #radar-manager .rm-case-title p {font-size:18px;margin-top:8px;overflow-wrap:anywhere}
   #radar-manager .rm-case-title .rm-pills {gap:7px;margin-bottom:12px}
-  #radar-manager .rm-case-action, #radar-manager .rm-case-proof {padding:clamp(18px,3vw,34px)}
-  #radar-manager .rm-case-action {border-left:4px solid var(--orange);margin-bottom:18px}
-  #radar-manager .rm-case h2 {font-size:clamp(24px,3vw,33px);line-height:1.22}
+  #radar-manager .rm-case-action, #radar-manager .rm-case-proof {padding:clamp(16px,2.2vw,24px)}
+  #radar-manager .rm-case-action {border-left:4px solid var(--orange);margin-bottom:16px}
   #radar-manager .rm-case-action h2 {margin-top:6px}
-  #radar-manager .rm-case-action p {font-size:clamp(18px,1.9vw,21px);line-height:1.5;margin-top:9px;max-width:61ch}
+  #radar-manager .rm-case-action p {line-height:1.55;margin-top:8px}
   #radar-manager .rm-case-action .rm-case-timing {font-size:var(--label-size);color:var(--muted)}
   #radar-manager .rm-case-action .rm-inline {margin-top:18px;gap:9px}
+  #radar-manager .rm-case-outcome {display:grid;justify-items:start;gap:8px;margin-bottom:16px;padding:clamp(16px,2.2vw,24px);background:var(--mint)}
+  #radar-manager .rm-case-outcome p {white-space:pre-wrap;overflow-wrap:anywhere}
+  #radar-manager .rm-completion-form [role="alert"] {margin-top:8px;color:var(--rust)}
   #radar-manager .rm-case-proof .rm-meta {font-size:var(--label-size)}
   #radar-manager .rm-case-proof h3 {margin-top:16px}
-  #radar-manager .rm-case-proof blockquote {font-size:clamp(19px,2vw,22px);line-height:1.55;padding:13px 15px;margin:11px 0}
+  #radar-manager .rm-case-proof blockquote {line-height:1.55;padding:12px 16px;margin:12px 0}
   #radar-manager .rm-case-proof a {display:inline-block;padding-block:5px}
   #radar-manager .rm-proof-rules {margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
   #radar-manager .rm-proof-rules h3 {margin-top:0}
@@ -91,31 +110,66 @@
   #radar-manager .rm-proof-rules li {display:flex;align-items:baseline;gap:9px;font-size:var(--text-size);line-height:1.45}
   #radar-manager .rm-proof-rules .rm-pill {flex:none}
   #radar-manager .rm-case-proof details {margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-  #radar-manager .rm-catalog {display:grid;gap:16px;align-items:start}
-  #radar-manager .rm-section-title {padding:15px 20px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
-  #radar-manager .rm-section-body {padding:15px 20px}
-  #radar-manager .rm-rule {margin:0;padding:13px 0;border-bottom:1px solid var(--line)}
-  #radar-manager .rm-rule:first-child {padding-top:0}
-  #radar-manager .rm-rule:last-child {border-bottom:0;padding-bottom:0}
-  #radar-manager .rm-rule p {margin-top:6px}
-  #radar-manager summary {font-size:var(--label-size);font-weight:700;color:var(--violet-deep)}
+  #radar-manager .rm-source-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,208px),1fr));gap:12px;margin:12px 0 0}
+  #radar-manager .rm-source-fact {min-width:0;padding:16px;border-radius:var(--radius-control);background:var(--soft);overflow-wrap:anywhere}
+  #radar-manager .rm-source-fact dt {color:var(--muted);font-size:14px;font-weight:var(--weight-label)}
+  #radar-manager .rm-source-fact dd {margin:4px 0 0;font-size:var(--label-size);font-weight:var(--weight-label);line-height:1.4}
+  #radar-manager .rm-source-fact[data-metric="true"] {background:var(--peach)}
+  #radar-manager .rm-source-fact[data-metric="true"] dd {font-size:clamp(24px,3vw,30px);font-weight:800;letter-spacing:-.03em;line-height:1.15}
+  #radar-manager .rm-catalog {--catalog-gap:24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:var(--catalog-gap);align-items:start}
+  #radar-manager .rm-catalog-heading {padding:16px;border-bottom:1px solid var(--line)}
+  #radar-manager .rm-cat {position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:66px;padding:10px 16px;border:0;border-bottom:1px solid var(--line);background:var(--white);text-align:left}
+  #radar-manager .rm-cat:last-child {border-bottom:0;border-radius:0 0 var(--radius) var(--radius)}
+  #radar-manager .rm-cat:focus-visible {outline-offset:-3px}
+  #radar-manager .rm-cat:hover {background:var(--soft)}
+  #radar-manager .rm-cat[aria-pressed="true"] {background:var(--lav);color:var(--violet-deep)}
+  #radar-manager .rm-cat[aria-pressed="true"]::after {position:absolute;z-index:1;content:"";top:50%;left:100%;width:calc(var(--catalog-gap) + 3px);height:3px;border-radius:3px;background:var(--violet)}
+  #radar-manager .rm-cat strong {font-size:var(--text-size);font-weight:var(--weight-heading);line-height:1.3}
+  #radar-manager .rm-cat .rm-stack {gap:4px}
+  #radar-manager .rm-cat-icon {display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:12px;background:var(--lav);color:var(--violet-deep)}
+  #radar-manager .rm-cat[aria-pressed="true"] .rm-cat-icon {background:var(--violet);color:var(--white)}
+  #radar-manager .rm-catalog-chevron {display:block;width:8px;height:8px;margin-inline:4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;color:var(--violet-deep);transform:rotate(45deg)}
+  #radar-manager .rm-feed-filter-toggle[aria-expanded="true"] .rm-catalog-chevron,
+  #radar-manager .rm-rule[open] .rm-catalog-chevron {transform:rotate(225deg)}
+  #radar-manager .rm-catalog-rules {align-self:stretch;border-left:3px solid var(--violet);background:linear-gradient(90deg,var(--lav),var(--soft) 32px,var(--white) 55%);scroll-margin-top:12px}
+  #radar-manager .rm-catalog-rules-heading {display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;overflow-wrap:anywhere}
+  #radar-manager .rm-catalog-share {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 12px;padding:8px 16px;border-bottom:1px solid var(--line)}
+  #radar-manager .rm-catalog-share input {width:min(100%,360px)}
+  #radar-manager .rm-section-body {padding:0 16px}
+  #radar-manager .rm-rule {margin:0}
+  #radar-manager .rm-rule + .rm-rule {border-top:1px solid var(--line)}
+  #radar-manager .rm-rule summary {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:10px 8px;min-height:54px;line-height:1.4;cursor:pointer;overflow-wrap:anywhere}
+  #radar-manager .rm-rule summary::-webkit-details-marker {display:none}
+  #radar-manager .rm-rule summary:hover {background:var(--soft)}
+  #radar-manager .rm-rule-body {padding:12px 16px;margin:0 0 12px;border-radius:var(--radius-control);background:var(--soft);overflow-wrap:anywhere}
+  #radar-manager .rm-rule-body p + p {margin-top:6px}
+  #radar-manager summary {font-size:var(--label-size);font-weight:var(--weight-heading);color:var(--violet-deep)}
   #radar-manager details .rm-meta {margin-top:5px}
   #radar-manager blockquote {background:var(--lav);margin:8px 0;padding:11px 13px;border-left:3px solid var(--orange);border-radius:0 var(--radius-control) var(--radius-control) 0;font-size:var(--text-size)}
   #radar-manager a {color:var(--violet-deep);font-size:var(--label-size)}
-  #radar-manager .rm-periods {padding:0;margin-bottom:16px}
-  #radar-manager .rm-day {padding:11px clamp(14px,2vw,22px);background:var(--soft);color:var(--muted);font-size:var(--label-size);font-weight:700;border-block:1px solid var(--line)}
-  #radar-manager .rm-panel > section:first-child .rm-day {border-top:0;border-radius:var(--radius) var(--radius) 0 0}
-  #radar-manager .rm-event {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content) max-content;gap:11px;align-items:center;text-align:left;width:100%;padding:16px clamp(14px,2vw,22px);border:0;border-bottom:1px solid var(--line);background:var(--white)}
-  #radar-manager .rm-event:last-child {border-bottom:0}
-  #radar-manager .rm-panel > section:last-child .rm-event:last-child {border-radius:0 0 var(--radius) var(--radius)}
-  #radar-manager .rm-cat {display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:var(--control-height);border:0;border-bottom:1px solid var(--line);background:transparent;padding:11px 15px;font-size:var(--label-size);text-align:left}
-  #radar-manager .rm-cat[aria-pressed="true"] {background:var(--lav);color:var(--violet-deep);font-weight:700}
-  #radar-manager .rm-cat:last-child {border-bottom:0;border-radius:0 0 var(--radius) var(--radius)}
-  #radar-manager .rm-catalog {grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
+  #radar-manager .rm-feed-filters {display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr)) minmax(0,1.2fr);gap:12px;padding:clamp(14px,2vw,22px) clamp(14px,2vw,22px) 8px}
+  #radar-manager .rm-feed-head {position:sticky;z-index:2;top:0;background:var(--white);border-radius:var(--radius) var(--radius) 0 0;border-bottom:1px solid var(--line)}
+  #radar-manager .rm-feed-head .rm-columns {border-bottom:0}
+  #radar-manager :is(.rm-feed-filter-toggle,.rm-catalog-back) {display:none}
+  #radar-manager .rm-filter-field {display:grid;align-content:start;gap:6px;min-width:0;margin:0;color:var(--muted);font-size:14px;font-weight:var(--weight-label)}
+  #radar-manager .rm-filter-field :is(input,select) {width:100%;margin:0;color:var(--ink);font-weight:var(--weight-body);font-size:15px}
+  #radar-manager .rm-period-button {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 12px;color:var(--ink);font-size:15px;font-weight:var(--weight-body);line-height:1.3;text-align:left;overflow-wrap:anywhere}
+  #radar-manager .rm-feed-toolbar {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:0 clamp(14px,2vw,22px) 8px}
+  #radar-manager .rm-text-button {min-height:44px;padding:4px 8px;border:0;border-radius:12px;background:transparent;color:var(--violet-deep);font-size:14px;font-weight:var(--weight-label)}
+  #radar-manager .rm-text-button:hover {background:var(--lav)}
+  #radar-manager .rm-event {align-items:center;width:100%;padding:16px clamp(14px,2vw,22px);border-bottom:1px solid var(--line);background:var(--white)}
+  #radar-manager .rm-event[data-urgent="true"] {box-shadow:inset 3px 0 var(--orange)}
+  #radar-manager .rm-event-name {font-size:var(--label-size);color:var(--ink)}
+  #radar-manager .rm-history-entry {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:12px 20px}
+  #radar-manager .rm-history-entry:first-child {border-radius:var(--radius) var(--radius) 0 0}
+  #radar-manager .rm-event.rm-history-entry:only-child {border-radius:var(--radius)}
+  #radar-manager .rm-history-outcome > :last-child {white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  #radar-manager .rm-empty h3 + p {margin:8px 0}
+  #radar-manager .rm-event:last-child {border-bottom:0;border-radius:0 0 var(--radius) var(--radius)}
   #radar-manager .rm-empty {padding:clamp(18px,2.8vw,32px);color:var(--muted);font-size:var(--text-size);text-align:center}
   #radar-manager .rm-empty.rm-inline, #radar-manager .rm-empty .rm-inline {justify-content:center;gap:10px 14px}
   #radar-manager .rm-dialog {border:1px solid var(--line);border-radius:var(--radius-large);color:var(--ink);background:var(--white);padding:0;width:min(640px,calc(100% - 24px));max-width:100%}
-  #radar-manager .rm-dialog::backdrop {background:#17144486}
+  #radar-manager :is(.rm-dialog,.rm-drawer)::backdrop {background:rgb(24 20 67 / .38)}
   #radar-manager .rm-dialog .rm-toolbar {border-bottom:1px solid var(--line)}
   #radar-manager .rm-share-body {padding:clamp(15px,2.5vw,25px)}
   #radar-manager .rm-share-body label {display:grid;gap:6px;font-size:var(--label-size);color:var(--muted)}
@@ -123,45 +177,66 @@
   #radar-manager .rm-share-body :is(input,textarea) {width:100%;margin-top:0}
   #radar-manager .rm-share-body textarea {resize:vertical}
   #radar-manager .rm-share-body .rm-inline {margin-top:12px}
-  #radar-manager .rm-dialog .rm-close {font-size:23px;min-width:var(--control-height);padding:3px 11px}
-  @media (max-width:920px) {
-    #radar-manager .rm-top nav {order:1;width:100%}
-    #radar-manager .rm-top {gap:8px}
-    #radar-manager .rm-segment {margin-left:auto}
+  #radar-manager .rm-close {font-size:24px;min-width:var(--control-height);padding:3px 11px;line-height:1}
+  #radar-manager .rm-drawer {position:fixed;inset:0 0 0 auto;margin:0;width:min(640px,100%);height:100dvh;max-height:100dvh;max-width:100%;padding:0;overflow:hidden;border:0;border-left:1px solid var(--line);border-radius:var(--radius-large) 0 0 var(--radius-large);background:var(--lav);color:var(--ink)}
+  #radar-manager .rm-drawer[open] {display:grid;grid-template-rows:auto minmax(0,1fr);animation:rm-drawer-enter 220ms cubic-bezier(.23,1,.32,1)}
+  #radar-manager .rm-drawer-head {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px clamp(16px,2.8vw,28px);background:var(--white);border-bottom:1px solid var(--line)}
+  #radar-manager .rm-drawer-head h2 {font-size:var(--label-size);color:var(--violet-deep)}
+  #radar-manager .rm-drawer-body {overflow:auto;overscroll-behavior:contain;padding:clamp(16px,2.8vw,28px);overflow-wrap:anywhere}
+  html:has(.rm-drawer[open]) {overflow:hidden;scrollbar-gutter:stable}
+  @keyframes rm-drawer-enter {from {transform:translateX(32px)} to {transform:translateX(0)}}
+  @media (prefers-reduced-motion:reduce) {
+    #radar-manager .rm-drawer[open] {animation:none}
   }
-  @media (max-width:650px) {
-    #radar-manager .rm-grid {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 12px}
+  @media (max-width:960px) {
+    #radar-manager {grid-template-columns:200px minmax(0,1fr)}
+    #radar-manager .rm-sidebar {padding-inline:12px}
+    #radar-manager .rm-sidebar nav a {gap:8px}
+  }
+  @media (max-width:720px) {
+    #radar-manager {display:block}
+    #radar-manager .rm-sidebar {position:static;min-height:0;gap:12px;padding:12px 16px;border-right:0;border-bottom:1px solid var(--line)}
+    #radar-manager .rm-sidebar nav {grid-template-columns:repeat(3,minmax(0,1fr))}
+    #radar-manager .rm-sidebar nav a {justify-content:center;text-align:center;padding:6px;font-size:14px}
+    #radar-manager .rm-nav-icon {display:none}
+    #radar-manager .rm-segment {display:none}
+    #radar-manager .rm-drawer {border-radius:0}
+    #radar-manager .rm-feed-filter-toggle {display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:transparent;text-align:left}
+    #radar-manager .rm-feed-filter-toggle:focus-visible {outline-offset:-3px}
+    #radar-manager .rm-feed-controls[data-open="false"] {display:none}
+    #radar-manager .rm-feed-controls {max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+  }
+  @media (max-width:1220px) {
+    #radar-manager .rm-feed-filters {grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:900px) {
+    #radar-manager .rm-catalog {grid-template-columns:minmax(0,1fr);gap:12px}
+    #radar-manager .rm-cat[aria-pressed="true"]::after {display:none}
+    #radar-manager .rm-catalog-back {display:inline-flex;align-items:center}
     #radar-manager .rm-columns {display:none}
-    #radar-manager .rm-signal > :first-child {grid-column:1/3}
-    #radar-manager .rm-signal > :nth-child(2) {grid-column:1;grid-row:2}
-    #radar-manager .rm-signal > :nth-child(3) {grid-column:2;grid-row:2}
-    #radar-manager .rm-signal .rm-arrow {grid-column:3;grid-row:1/3}
-    #radar-manager .rm-catalog {grid-template-columns:minmax(0,1fr)}
-    #radar-manager .rm-signal:first-child {border-top:1px solid var(--line)}
-    #radar-manager .rm-event {grid-template-columns:minmax(0,1fr) 10px}
-    #radar-manager .rm-event .rm-pills {grid-row:2;grid-column:1}
-    #radar-manager .rm-event .rm-arrow {grid-column:2;grid-row:1/3}
+    #radar-manager .rm-event {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+    #radar-manager .rm-event-subject {grid-column:1/3}
+    #radar-manager .rm-event-action {grid-row:2;grid-column:1}
+    #radar-manager .rm-event-priority {grid-row:2;grid-column:2}
+    #radar-manager .rm-event .rm-arrow {grid-row:1/3;grid-column:3}
   }
-  @media (max-width:440px) {
-    #radar-manager .rm-segment {margin-left:0}
-    #radar-manager .rm-top nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-    #radar-manager .rm-top nav a {padding-inline:10px}
-    #radar-manager .rm-quick {grid-template-columns:minmax(0,1fr);gap:8px}
-    #radar-manager .rm-quick button {min-height:61px;padding:9px 13px}
-    #radar-manager .rm-queue-controls {width:100%}
-    #radar-manager .rm-queue-controls input {width:100%}
-    #radar-manager .rm-signal {grid-template-columns:minmax(0,1fr) 14px}
-    #radar-manager .rm-signal > :first-child {grid-column:1}
-    #radar-manager .rm-signal > :nth-child(3) {grid-column:1;grid-row:3;display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px}
-    #radar-manager .rm-signal .rm-arrow {grid-column:2;grid-row:1/4}
-    #radar-manager .rm-case-title p {overflow-wrap:anywhere}
+  @media (max-width:520px) {
+    #radar-manager .rm-feed-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    #radar-manager .rm-filter-field select {padding-inline-end:26px;text-overflow:ellipsis}
+    #radar-manager .rm-filter-field .rm-status-picker::after {inset-inline-end:12px}
+    #radar-manager .rm-event {grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+    #radar-manager .rm-event-subject {grid-column:1}
+    #radar-manager .rm-event-priority {grid-row:3;grid-column:1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+    #radar-manager .rm-event .rm-arrow {grid-row:1/4;grid-column:2}
+    #radar-manager .rm-history-company, #radar-manager .rm-history-outcome {grid-column:1}
+    #radar-manager .rm-history-entry .rm-arrow {grid-row:1/3}
   }
 
 #radar-manager .rm-record-text {font-size:var(--text-size);line-height:1.55;margin-top:10px}
 #radar-manager .rm-review-reasons {font-size:var(--text-size);margin:10px 0;padding-left:23px}
 #radar-manager .rm-company {padding:10px 0}
 #radar-manager .rm-rule-details {margin:10px 0 0;font-size:var(--label-size)}
-#radar-manager .rm-rule-details dt {font-weight:650;margin-top:7px}
+#radar-manager .rm-rule-details dt {font-weight:var(--weight-label);margin-top:7px}
 #radar-manager .rm-rule-details dd {margin:1px 0 5px;color:var(--muted)}
 #radar-manager .rm-rule-references {display:grid;gap:4px;overflow-wrap:anywhere}
 #radar-manager .rm-case-proof details > p:not(.rm-meta) {font-size:var(--text-size);margin-top:9px}
@@ -194,10 +269,6 @@
 }
 
 #radar-manager .rm-storage-status {padding:10px 13px;background:var(--peach);border-radius:var(--radius-control);margin-bottom:12px;text-align:center}
-
-#radar-manager .rm-periods > .rm-inline > .rm-secondary {
-  white-space: nowrap;
-}
 
 #radar-manager .rm-range-dialog {
   width: min(560px, calc(100% - 24px));
@@ -242,7 +313,7 @@
   background: var(--lav);
   color: var(--violet-deep);
   font-size: var(--caption-size);
-  font-weight: 650;
+  font-weight: var(--weight-label);
 }
 
 #radar-manager .rm-range-fields label[data-active="true"] {
@@ -252,7 +323,7 @@
 #radar-manager .rm-range-fields input {
   width: 100%;
   margin: 0;
-  font-weight: 500;
+  font-weight: var(--weight-body);
 }
 
 #radar-manager .rm-calendar {
@@ -294,7 +365,7 @@
   padding-bottom: 3px;
   color: var(--muted);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: var(--weight-label);
 }
 
 #radar-manager .rm-calendar-day {
@@ -310,7 +381,7 @@
 #radar-manager .rm-calendar-day[data-adjacent="true"] {color: var(--muted)}
 #radar-manager .rm-calendar-day[aria-current="date"] {box-shadow: inset 0 0 0 1px #9c89e4}
 #radar-manager .rm-calendar-day[data-interior="true"], #radar-manager .rm-calendar-day:hover {background: var(--lav)}
-#radar-manager .rm-calendar-day[aria-pressed="true"] {background: var(--violet);color: var(--white);font-weight: 700}
+#radar-manager .rm-calendar-day[aria-pressed="true"] {background: var(--violet);color: var(--white);font-weight: var(--weight-label)}
 
 #radar-manager .rm-calendar .rm-calendar-hint {
   margin-top: 8px;

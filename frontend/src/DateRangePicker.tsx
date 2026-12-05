@@ -10,8 +10,10 @@ const rangeFormatter = new Intl.DateTimeFormat('ru-RU', {
 const monthFormatter = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'full', timeZone: 'UTC' })
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней']] as const
+export type PeriodDays = (typeof periods)[number][0]
 
-export function rangeLabel({ from, to }: DateRange) {
+function rangeLabel({ from, to }: DateRange) {
   return rangeFormatter.formatRange(new Date(from), new Date(to))
 }
 
@@ -41,11 +43,13 @@ function shiftedMonth(iso: string, offset: number) {
   return supported(date.getUTCFullYear()) ? isoDay(date) : iso
 }
 
-export function DateRangePicker({ value, fallback, today, onApply }: {
+export function DateRangePicker({ value, days: preset, fallback, today, onApply, onPreset }: {
   value: DateRange | null
+  days: PeriodDays
   fallback: DateRange
   today: string
   onApply: (value: DateRange) => void
+  onPreset: (value: PeriodDays) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const calendar = useRef<HTMLDivElement>(null)
@@ -138,8 +142,11 @@ export function DateRangePicker({ value, fallback, today, onApply }: {
   }
 
   return <>
-    <button className="rm-secondary" type="button" aria-haspopup="dialog"
-      aria-pressed={Boolean(value)} onClick={open}>Свой период</button>
+    <button className="rm-secondary rm-period-button" type="button" aria-haspopup="dialog"
+      aria-labelledby="feed-period-label feed-period-value" onClick={open}>
+      <span id="feed-period-value">{value ? rangeLabel(value) : periods.find(([days]) => days === preset)?.[1]}</span>
+      <span className="rm-catalog-chevron" aria-hidden="true" />
+    </button>
     <dialog className="rm-dialog rm-range-dialog" ref={dialog} aria-labelledby="range-title">
       <header className="rm-toolbar">
         <h2 id="range-title">Выбрать период</h2>
@@ -147,6 +154,12 @@ export function DateRangePicker({ value, fallback, today, onApply }: {
       </header>
       <form className="rm-range-form" onSubmit={apply}>
         <div className="rm-range-content">
+          <div className="rm-inline" role="group" aria-label="Готовые периоды">
+            {periods.map(([days, label]) => <button key={days} className="rm-secondary" type="button"
+              aria-pressed={!value && days === preset} onClick={() => { onPreset(days); dialog.current?.close() }}>
+              {label}
+            </button>)}
+          </div>
           <div className="rm-range-fields">
             {(['from', 'to'] as const).map(boundary => <label key={boundary} data-active={active === boundary}>
               <span>{boundary === 'from' ? 'Начало' : 'Конец'}</span>

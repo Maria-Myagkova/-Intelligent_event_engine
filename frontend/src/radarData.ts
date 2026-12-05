@@ -1,4 +1,5 @@
 import { api, sourceUrl } from './api'
+import { sampleEvents, sampleMode } from './sampleData'
 import { triggerCatalog } from './triggerCatalog'
 
 export type Lane = 'ready' | 'review' | 'market'
@@ -178,6 +179,10 @@ function windowedStream(window: EventWindow, load: (offset: number, signal: Abor
 
 export function radarStream(lane: Lane, window: EventWindow, eventType?: string): Stream {
   return windowedStream(window, (offset, signal) => {
+    if (sampleMode) {
+      const items = sampleEvents(dayKey()).filter(event => event.lane === lane && (!eventType || event.event_type === eventType))
+      return Promise.resolve({ items: items.slice(offset, offset + pageSize), total: items.length })
+    }
     const params = new URLSearchParams({ lane, offset: String(offset), limit: String(pageSize) })
     if (eventType) params.set('event_type', eventType)
     return api<ApiPage<EventCard>>(`/api/v1/radar/events?${params}`, { signal })
@@ -232,6 +237,7 @@ function sourceCard(record: SourceRecord): EventCard {
 
 export function sourceStream(source: RecordSource, window: EventWindow): Stream {
   return windowedStream(window, async (offset, signal) => {
+    if (sampleMode) return { items: [], total: 0 }
     const params = new URLSearchParams({ source_id: source, since: window.since, limit: String(pageSize), offset: String(offset) })
     const result = await api<ApiPage<SourceRecord>>(`/api/v1/source-records?${params}`, { signal })
     return { items: result.items.map(sourceCard), total: result.total }
@@ -239,6 +245,11 @@ export function sourceStream(source: RecordSource, window: EventWindow): Stream 
 }
 
 export async function loadEvent(id: string, signal: AbortSignal): Promise<EventCard> {
+  if (sampleMode) {
+    const event = sampleEvents(dayKey()).find(event => event.id === id)
+    if (!event) throw new Error('Событие не найдено')
+    return event
+  }
   if (isSourceRecord(id)) {
     const record = await api<SourceRecord>(`/api/v1/source-records/${encodeURIComponent(id.slice(id.indexOf(':') + 1))}`, { signal })
     return sourceCard(record)
@@ -270,11 +281,14 @@ function pilotIndustry(event: EventCard): 'robotics' | 'related' | null {
 }
 
 export function actionFor(event: EventCard, today = dayKey()) {
-  const link = sourceUrl(event.source.url)
   if (event.lane !== 'ready' || event.modality !== 'fact' || event.identity.status !== 'verified'
-    || !event.inn || !/^(?:\d{10}|\d{12})$/.test(event.inn) || !link) return null
-  const host = new URL(link).hostname
-  if (host !== 'zakupki.gov.ru' && !host.endsWith('.zakupki.gov.ru')) return null
+    || !event.inn || !/^(?:\d{10}|\d{12})$/.test(event.inn)) return null
+  if (!(sampleMode && event.id.startsWith('sample:'))) {
+    const link = sourceUrl(event.source.url)
+    if (!link) return null
+    const host = new URL(link).hostname
+    if (host !== 'zakupki.gov.ru' && !host.endsWith('.zakupki.gov.ru')) return null
+  }
 
   const date = new Date(activityDate(event))
   if (Number.isNaN(date.getTime()) || date.getTime() < Date.parse(periodStart(30, today)) || dayKey(date) > today) return null
@@ -297,7 +311,7 @@ export function actionFor(event: EventCard, today = dayKey()) {
     rule,
     kind: termination ? 'risk' as const : 'offer' as const,
     urgency: urgent ? 'Проверить сегодня' : termination ? 'До следующего предложения' : 'При ближайшем контакте',
-    importance: termination ? 'Высокая' : 'Средняя',
+    importance: termination ? 'Высокая' as const : 'Средняя' as const,
     urgent,
     next: termination ? 'Проверить, вступило ли решение в силу, и запросить пояснение у компании.'
       : 'Уточнить статус подписания и потребность в финансировании исполнения заказа.',

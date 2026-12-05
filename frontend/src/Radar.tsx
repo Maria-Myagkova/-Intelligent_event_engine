@@ -1,25 +1,59 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { DateRangePicker, rangeLabel } from './DateRangePicker'
-import type { DateRange } from './DateRangePicker'
+import { DateRangePicker } from './DateRangePicker'
+import type { DateRange, PeriodDays } from './DateRangePicker'
 import { sourceUrl } from './api'
 import {
-  actionFor, activityDate, dayAfter, dayKey, eventLabels, formatDay, formatStamp, laneLabels,
+  actionFor, activityDate, dayAfter, dayKey, eventLabels, formatStamp, laneLabels,
   periodStart, radarStream, sourceStream,
 } from './radarData'
-import type { EventCard, Lane, ManagerAction, Stream } from './radarData'
+import type { EventCard, Lane, Stream } from './radarData'
+import type { EventWork } from './eventWork'
 import { triggerCatalog } from './triggerCatalog'
 
-export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' | 'risk' | 'ok' }) {
+export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' | 'risk' | 'ok' | 'neutral' }) {
   return <span className="rm-pill" data-tone={tone}>{children}</span>
 }
 
-export function eventLink(section: 'signals' | 'events', id: string) {
+export function eventLink(id: string, section: 'events' | 'history' = 'events') {
   return `#${section}/${encodeURIComponent(id)}`
+}
+
+function EntryLink({ id, onOpen, urgent, section = 'events', children }: {
+  id: string
+  onOpen: (id: string) => void
+  urgent?: boolean
+  section?: 'events' | 'history'
+  children: ReactNode
+}) {
+  return <a href={eventLink(id, section)} className={section === 'events' ? 'rm-event rm-grid' : 'rm-event rm-history-entry'}
+    data-urgent={urgent} aria-haspopup="dialog" onClick={event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      event.currentTarget.focus({ preventScroll: true })
+      onOpen(id)
+    }}>
+    {children}<span className="rm-arrow" aria-hidden="true">›</span>
+  </a>
 }
 
 const byLatest = (first: EventCard, second: EventCard) => Date.parse(activityDate(second)) - Date.parse(activityDate(first))
 const eventName = (event: EventCard) => eventLabels[event.event_type] ?? 'Событие компании'
+const actionableTypes = ['tender_awarded', 'contract_cancelled']
+
+function prioritizedStream(stream: Stream, today: string): Stream {
+  return async (start, signal) => {
+    const items: EventCard[] = []
+    let offset: number | null = start
+    // Load every rated event in the selected window before showing lower-priority records.
+    while (offset !== null) {
+      const page = await stream(offset, signal)
+      items.push(...page.items.filter(event => actionFor(event, today)))
+      offset = page.next
+    }
+    return { items, next: null }
+  }
+}
 
 type FeedState = {
   items: EventCard[]
@@ -93,142 +127,185 @@ function FeedFooter({ feed, empty }: { feed: ReturnType<typeof useFeed>; empty?:
   </>
 }
 
-type Quick = 'all' | 'today' | 'offer' | 'risk'
-type Signal = { event: EventCard; action: ManagerAction }
-const quickLabels = { today: 'В работу сегодня', offer: 'Предложения', risk: 'Проверить риски' } as const
+const lanes: Lane[] = ['ready', 'review', 'market']
+const importanceOrder = { 'Высокая': 0, 'Средняя': 1, 'Без оценки': 2 } as const
+const defaultDays: PeriodDays = 30
 
-export function Signals({ work, today }: { work: Set<string>; today: string }) {
-  const [quick, setQuick] = useState<Quick>('all')
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const streams = useMemo(() => {
-    const since = periodStart(30, today)
-    return ['tender_awarded', 'contract_cancelled'].map(type => radarStream('ready', { since }, type))
-  }, [today])
-  const feed = useFeed(streams)
-  const signals = feed.items.flatMap<Signal>(event => {
-    const action = actionFor(event, today)
-    return action ? [{ event, action }] : []
-  }).sort((a, b) => Number(b.action.urgent) - Number(a.action.urgent)
-    || Number(b.action.kind === 'risk') - Number(a.action.kind === 'risk')
-    || byLatest(a.event, b.event))
-  const matchesQuick = ({ event, action }: Signal, value: Quick) => value === 'all'
-    || (value === 'today' ? action.urgent && !work.has(event.id) : action.kind === value)
-  const term = query.trim().toLocaleLowerCase('ru')
-  const visible = signals.filter(signal => matchesQuick(signal, quick)
-    && (!term || signal.event.subject.toLocaleLowerCase('ru').includes(term) || signal.event.inn?.includes(term))
-    && (!status || (status === 'active') === work.has(signal.event.id)))
-
-  return <section aria-labelledby="signals-title">
-    <header className="rm-title rm-signals-head">
-      <h1 id="signals-title">Сигналы</h1>
-      <time className="rm-meta" dateTime={today}>{formatDay(today)}</time>
-    </header>
-    <div className="rm-quick" aria-label="Быстрые фильтры">
-      {(Object.entries(quickLabels) as [Exclude<Quick, 'all'>, string][]).map(([key, label]) => (
-        <button key={key} type="button" data-quick={key} aria-pressed={quick === key}
-          onClick={() => setQuick(quick === key ? 'all' : key)}>
-          <strong>{feed.pending && feed.items.length === 0 || feed.failed && feed.items.length === 0
-            ? '—' : signals.filter(signal => matchesQuick(signal, key)).length}</strong>
-          <span>{label}</span>
-        </button>
-      ))}
-    </div>
-    <section className="rm-panel" aria-label="Очередь менеджера">
-      <div className="rm-toolbar">
-        <div className="rm-inline"><h2>Очередь менеджера</h2><span className="rm-count" aria-live="polite">{visible.length}</span></div>
-        <div className="rm-inline rm-queue-controls">
-          <input type="search" value={query} aria-label="Компания или ИНН" placeholder="Компания или ИНН"
-            onChange={event => setQuery(event.target.value)} />
-          <span className="rm-status-picker">
-            <select value={status} aria-label="Статус работы" onChange={event => setStatus(event.target.value)}>
-              <option value="">Любой статус</option><option value="new">Новые</option><option value="active">В работе</option>
-            </select>
-          </span>
-          <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
-        </div>
-      </div>
-      {visible.length > 0 && <div className="rm-columns rm-grid" aria-hidden="true">
-        <span>Компания и событие</span><span>Следующее действие</span><span>Важность и срок</span><span />
-      </div>}
-      {visible.map(({ event, action }) => (
-        <a key={event.id} href={eventLink('signals', event.id)} className="rm-signal rm-grid" data-urgent={action.urgent}>
-          <span className="rm-stack"><strong>{event.subject}</strong><span className="rm-meta">{eventName(event)}</span></span>
-          <span className="rm-stack"><strong>{action.rule.product}</strong><span className="rm-pills">
-            <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
-            {work.has(event.id) && <Badge tone="ok">В работе</Badge>}
-          </span></span>
-          <span className="rm-stack">
-            <span className="rm-meta">{action.importance} важность</span>
-            <Badge tone={action.urgent ? 'warm' : undefined}>{action.urgency}</Badge>
-          </span><span className="rm-arrow" aria-hidden="true">›</span>
-        </a>
-      ))}
-      <FeedFooter feed={feed} empty={!visible.length && <div className="rm-empty">
-        {term || status || quick !== 'all'
-          ? 'По выбранным условиям сигналов нет.'
-          : <><h3>Подтверждённых сигналов пока нет</h3><p>Записи закупок и события на проверке доступны в <a href="#events">ленте событий</a>.</p></>}
-      </div>} />
-    </section>
-  </section>
+type FeedFilters = {
+  query: string
+  days: PeriodDays
+  range: DateRange | null
+  importance: keyof typeof importanceOrder | ''
+  kind: 'offer' | 'risk' | 'none' | ''
+  status: 'new' | 'active' | ''
+  sort: 'importance' | 'latest'
 }
 
-const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней']] as const
-const lanes: Lane[] = ['ready', 'review', 'market']
+const defaultFilters: FeedFilters = { query: '', days: defaultDays, range: null, importance: '', kind: '', status: '', sort: 'importance' }
 
-export function Events({ today }: { today: string }) {
-  const [days, setDays] = useState<number>(1)
-  const [range, setRange] = useState<DateRange | null>(null)
+function FeedSelect({ label, value, onChange, children }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+}) {
+  return <label className="rm-filter-field">
+    <span>{label}</span>
+    <span className="rm-status-picker">
+      <select value={value} onChange={event => onChange(event.target.value)}>{children}</select>
+    </span>
+  </label>
+}
+
+export function Events({ work, today, onOpen }: { work: ReadonlyMap<string, EventWork>; today: string; onOpen: (id: string) => void }) {
+  const [filters, setFilters] = useState(defaultFilters)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const { query, days, range, importance, kind, status, sort } = filters
   const presetStart = periodStart(days, today)
   const since = range ? periodStart(1, range.from) : presetStart
   const until = dayAfter(range?.to ?? today)
   const streams = useMemo(() => {
     const bounds = { since, until }
+    const actionSince = periodStart(30, today)
+    const actionBounds = { since: since > actionSince ? since : actionSince, until }
+    const ranked = actionBounds.since < until
+      ? actionableTypes.map(type => prioritizedStream(radarStream('ready', actionBounds, type), today))
+      : []
     return [
+      ...ranked,
       ...lanes.map(lane => radarStream(lane, bounds)),
       sourceStream('eis', bounds), sourceStream('trudvsem', bounds), sourceStream('ervk', bounds),
     ]
-  }, [since, until])
+  }, [since, until, today])
   const feed = useFeed(streams)
-  const groups = new Map<string, EventCard[]>()
-  for (const event of feed.items) {
-    const date = new Date(activityDate(event))
-    const key = Number.isNaN(date.getTime()) ? '' : dayKey(date)
-    const group = groups.get(key) ?? []
-    group.push(event)
-    groups.set(key, group)
-  }
+  const term = query.trim().toLocaleLowerCase('ru')
+  const visible = feed.items.map(event => {
+    const action = actionFor(event, today)
+    return { event, action, importance: action?.importance ?? 'Без оценки' as const }
+  }).filter(item => {
+    const { event, action } = item
+    const matchesQuery = !term || event.subject.toLocaleLowerCase('ru').includes(term) || event.inn?.includes(term)
+    const workStatus = work.get(event.id)?.status ?? 'new'
+    return workStatus !== 'completed' && matchesQuery && (!status || status === workStatus)
+      && (!importance || item.importance === importance)
+      && (!kind || (action?.kind ?? 'none') === kind)
+  }).sort((a, b) => (sort === 'importance' ? importanceOrder[a.importance] - importanceOrder[b.importance] : 0)
+    || byLatest(a.event, b.event))
+  const canLoadMatches = feed.hasMore && (importance === '' || importance === 'Без оценки')
+    && (kind === '' || kind === 'none')
+  const filtered = Boolean(term || importance || kind || status)
+  const customized = filtered || range !== null || days !== defaultDays || sort !== defaultFilters.sort
 
   return <section aria-labelledby="events-title">
-    <header className="rm-title"><div><h1 id="events-title">Все события</h1><p>По дате публикации или получения записи</p></div></header>
-    <div className="rm-toolbar rm-periods">
-      <div className="rm-inline" aria-label="Период">
-        {periods.map(([value, name]) => <button key={value} type="button" className="rm-secondary" aria-pressed={!range && days === value}
-          onClick={() => { setRange(null); setDays(value) }}>{name}</button>)}
-        <DateRangePicker value={range} fallback={{ from: dayKey(new Date(presetStart)), to: today }} today={today} onApply={setRange} />
-      </div>
-      <div className="rm-inline">
-        {range && <span className="rm-meta">{rangeLabel(range)}</span>}
-        <span className="rm-meta" aria-live="polite">Показано {feed.items.length}</span>
-        <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
-      </div>
-    </div>
+    <header className="rm-title">
+      <div><h1 id="events-title" tabIndex={-1}>Лента событий</h1><p>События компаний, рекомендации и риски</p></div>
+    </header>
     <div className="rm-panel">
-      {Array.from(groups, ([day, events]) => <section key={day} aria-label={day ? formatDay(day) : 'Без даты'}>
-        <h2 className="rm-day">{day ? formatDay(day) : 'Дата отсутствует'}</h2>
-        {events.map(event => {
-          const action = actionFor(event, today)
-          return <a key={event.id} href={eventLink('events', event.id)} className="rm-event">
-            <span className="rm-stack"><strong>{eventName(event)}</strong>
-              <span className="rm-meta">{event.subject} · {event.source.name} · {formatStamp(activityDate(event))}</span></span>
-            <span className="rm-pills">{action
-              ? <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
-              : <Badge tone={event.lane === 'review' ? 'warm' : undefined}>{laneLabels[event.lane]}</Badge>}</span>
-            <span className="rm-arrow" aria-hidden="true">›</span>
-          </a>
-        })}
-      </section>)}
-      <FeedFooter feed={feed} empty={!feed.items.length && <p className="rm-empty">За этот период событий нет.</p>} />
+      <div className="rm-feed-head">
+        <button type="button" className="rm-secondary rm-feed-filter-toggle" aria-expanded={filtersOpen}
+          aria-controls="feed-controls" onClick={() => setFiltersOpen(open => !open)}>
+          {filtersOpen ? 'Свернуть фильтры' : customized ? 'Фильтры применены' : 'Фильтры'}
+          <span className="rm-catalog-chevron" aria-hidden="true" />
+        </button>
+        <div className="rm-feed-controls" id="feed-controls" data-open={filtersOpen}>
+          <div className="rm-feed-filters" role="group" aria-label="Фильтры ленты">
+            <label className="rm-filter-field rm-feed-search">
+              <span>Компания или ИНН</span>
+              <input type="search" value={query} placeholder="Поиск по ленте"
+                onChange={event => setFilters({ ...filters, query: event.target.value })} />
+            </label>
+            <div className="rm-filter-field">
+              <span id="feed-period-label">Период</span>
+              <DateRangePicker value={range} days={days} fallback={{ from: dayKey(new Date(presetStart)), to: today }} today={today}
+                onApply={range => setFilters({ ...filters, range })}
+                onPreset={days => setFilters({ ...filters, days, range: null })} />
+            </div>
+            <FeedSelect label="Важность" value={importance} onChange={value => setFilters({ ...filters, importance: value as FeedFilters['importance'] })}>
+              <option value="">Любая</option>
+              {Object.keys(importanceOrder).map(label => <option key={label} value={label}>{label}</option>)}
+            </FeedSelect>
+            <FeedSelect label="Рекомендация" value={kind} onChange={value => setFilters({ ...filters, kind: value as FeedFilters['kind'] })}>
+              <option value="">Все события</option><option value="offer">Предложения</option>
+              <option value="risk">Риски</option><option value="none">Без действия</option>
+            </FeedSelect>
+            <FeedSelect label="Статус работы" value={status} onChange={value => setFilters({ ...filters, status: value as FeedFilters['status'] })}>
+              <option value="">Любой</option><option value="new">Новые</option><option value="active">В работе</option>
+            </FeedSelect>
+            <FeedSelect label="Сортировка" value={sort} onChange={value => setFilters({ ...filters, sort: value as FeedFilters['sort'] })}>
+              <option value="importance">По важности</option><option value="latest">По свежести</option>
+            </FeedSelect>
+          </div>
+          <div className="rm-feed-toolbar">
+            <span className="rm-count" aria-live="polite">Показано {visible.length}</span>
+            <div className="rm-inline">
+              {customized && <button className="rm-text-button" type="button" onClick={() => setFilters(defaultFilters)}>Сбросить фильтры</button>}
+              <button className="rm-text-button" type="button" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
+            </div>
+          </div>
+        </div>
+        {visible.length > 0 && <div className="rm-columns rm-grid" aria-hidden="true">
+          <span>Компания и событие</span><span>Рекомендация</span><span>Важность и срок</span><span />
+        </div>}
+      </div>
+      {visible.map(({ event, action, importance }) => (
+        <EntryLink key={event.id} id={event.id} onOpen={onOpen} urgent={action?.urgent}>
+          <span className="rm-stack rm-event-subject">
+            <strong>{event.subject}</strong>
+            <span className="rm-event-name">{eventName(event)}</span>
+            <span className="rm-meta">{event.source.name} · <time dateTime={activityDate(event)}>{formatStamp(activityDate(event))}</time></span>
+          </span>
+          <span className="rm-stack rm-event-action">
+            {action ? <>
+              <strong>{action.kind === 'risk' ? 'Проверить контрактный риск' : action.rule.product}</strong>
+              <span className="rm-pills">
+                <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
+              </span>
+            </> : <span className="rm-meta">{laneLabels[event.lane]}</span>}
+            {work.get(event.id)?.status === 'active' && <Badge tone="ok">В работе</Badge>}
+          </span>
+          <span className="rm-stack rm-event-priority">
+            <Badge tone={importance === 'Высокая' ? 'warm' : importance === 'Без оценки' ? 'neutral' : undefined}>
+              {importance === 'Без оценки' ? importance : `${importance} важность`}
+            </Badge>
+            {action && <span className="rm-meta">{action.urgency}</span>}
+          </span>
+        </EntryLink>
+      ))}
+      <FeedFooter feed={{ ...feed, hasMore: canLoadMatches }} empty={!visible.length && <p className="rm-empty">
+        {canLoadMatches ? 'В загруженных записях совпадений пока нет.' : filtered
+          ? 'По выбранным условиям событий нет.' : 'За этот период событий нет.'}
+      </p>} />
+    </div>
+  </section>
+}
+
+export function History({ work, onOpen }: { work: ReadonlyMap<string, EventWork>; onOpen: (id: string) => void }) {
+  const records = Array.from(work).flatMap(([id, item]) => item.status === 'completed' ? [{ id, ...item }] : [])
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
+
+  return <section aria-labelledby="history-title">
+    <header className="rm-title"><div>
+      <h1 id="history-title" tabIndex={-1}>История</h1>
+      <p>Завершённые события и итоги работы</p>
+    </div></header>
+    <div className="rm-panel">
+      {records.length ? records.map(record => (
+        <EntryLink key={record.id} id={record.id} section="history" onOpen={onOpen}>
+          <span className="rm-stack rm-history-company">
+            <strong>{record.subject}</strong>
+            <span className="rm-event-name">{record.title}</span>
+            <time className="rm-meta" dateTime={record.completedAt}>{formatStamp(record.completedAt)}</time>
+          </span>
+          <span className="rm-stack rm-history-outcome">
+            <span className="rm-meta">Итог работы</span>
+            <span>{record.comment}</span>
+          </span>
+        </EntryLink>
+      )) : <div className="rm-empty">
+        <h3>Завершённых событий пока нет</h3>
+        <p>Откройте карточку события, чтобы завершить работу и записать итог.</p>
+        <a href="#events">Перейти к ленте</a>
+      </div>}
     </div>
   </section>
 }
@@ -240,47 +317,114 @@ for (const rule of triggerCatalog) {
   categories.set(rule.category, group)
 }
 
-export function Catalog() {
-  const [category, setCategory] = useState('Контракты и закупки')
+const categoryIcons: Record<string, string> = {
+  'Налоговые': 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Z M9 8h6 M9 12h6 M9 16h3',
+  'Судебные': 'M12 3v17 M8 21h8 M4 7h16 M4 7l-3 6h6L4 7Z M20 7l-3 6h6l-3-6Z',
+  'Взыскания и банкротство': 'M12 3 2 20h20L12 3Z M12 9v5 M12 17h.01',
+  'Финансовые': 'M4 4v16h16 M7 14l4-4 3 2 5-6 M15 6h4v4',
+  'Корпоративные и регистрационные': 'M3 21h18 M5 21V5h9v16 M14 10h5v11 M8 9h3 M8 13h3 M8 17h3',
+  'Контракты и закупки': 'M6 3h9l3 3v15H6V3Z M14 3v4h4 M9 12h6 M9 16h6',
+  'Продукт и технология': 'M8 8h8v8H8z M5 5h14v14H5z M9 5V2 M15 5V2 M9 22v-3 M15 22v-3 M5 9H2 M5 15H2 M22 9h-3 M22 15h-3',
+  'Площадки и цепочки поставок': 'M3 7l9-4 9 4v10l-9 4-9-4V7Z M3 7l9 4 9-4 M12 11v10 M7.5 5l9 4',
+  'Кадровые': 'M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M5 20a7 7 0 1 1 14 0 M18 13a4 4 0 0 1 4 4 M6 13a4 4 0 0 0-4 4',
+  'Отраслевые и внешнеэкономические': 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M2 12h20 M12 2c5 5 5 15 0 20-5-5-5-15 0-20Z',
+}
+const pluralRules = new Intl.PluralRules('ru')
+const triggerNouns = { one: 'триггер', few: 'триггера', many: 'триггеров', other: 'триггеров' }
+
+function CatalogGroup({ rules }: { rules: typeof triggerCatalog }) {
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle')
+  const link = new URL(`#catalog/${encodeURIComponent(rules[0].id)}`, window.location.href).href
+
+  async function copyGroupLink() {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopyState('copied')
+    } catch {
+      setCopyState('manual')
+    }
+  }
+
+  return <>
+    <div className="rm-catalog-share">
+      <button type="button" className="rm-secondary" onClick={() => void copyGroupLink()}>Скопировать ссылку на группу</button>
+      {copyState === 'copied' && <span className="rm-meta" role="status">Ссылка скопирована</span>}
+      {copyState === 'manual' && <input aria-label="Ссылка на группу" readOnly value={link}
+        ref={field => { field?.focus(); field?.select() }} />}
+    </div>
+    <div className="rm-section-body">
+      {rules.map(rule => <details className="rm-rule" key={rule.id}>
+        <summary><Badge>{rule.id}</Badge><span>{rule.name}</span><span className="rm-catalog-chevron" aria-hidden="true" /></summary>
+        <div className="rm-rule-body">
+          <p>{rule.product}</p><p className="rm-meta">{rule.condition}</p>
+          <dl className="rm-rule-details">
+            <dt>Подсегмент</dt><dd>{rule.segment}</dd>
+            <dt>Направление</dt><dd>{rule.direction} · {rule.sign.toLocaleLowerCase('ru')} сигнал</dd>
+            <dt>Горизонт</dt><dd>{rule.horizon}</dd>
+            <dt>Что проверять</dt><dd>{rule.measure}</dd>
+            <dt>Формула или правило</dt><dd>{rule.formula}</dd>
+            <dt>Источник</dt><dd>{rule.origin}</dd>
+            <dt>Ссылки и места проверки</dt>
+            <dd className="rm-rule-references">
+              {rule.reference.split('\n').map((reference, index) => {
+                const href = sourceUrl(reference)
+                return <div key={index}>{href
+                  ? <a href={href} target="_blank" rel="noopener noreferrer">{reference}</a>
+                  : reference}</div>
+              })}
+            </dd>
+            <dt>Доступность данных</dt><dd>{rule.availability}</dd>
+            <dt>Автоматизация</dt><dd>{rule.automation}</dd>
+            <dt>Перед выводом</dt><dd>{rule.checks}</dd>
+          </dl>
+        </div>
+      </details>)}
+    </div>
+  </>
+}
+
+const catalogGroups = Array.from(categories, ([name, rules]) => ({ name, rules, id: rules[0].id }))
+
+export function Catalog({ groupId, onGroupChange }: { groupId?: string; onGroupChange: (id: string) => void }) {
+  const rulesTitle = useRef<HTMLHeadingElement>(null)
+  const selected = catalogGroups.find(group => group.id === groupId)
+    ?? catalogGroups.find(group => group.name === 'Контракты и закупки') ?? catalogGroups[0]
+
+  useEffect(() => {
+    if (groupId && window.matchMedia('(max-width: 900px)').matches) {
+      rulesTitle.current?.focus({ preventScroll: true })
+      rulesTitle.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [groupId])
 
   return <section aria-labelledby="catalog-title">
     <header className="rm-title"><div><h1 id="catalog-title">Каталог триггеров</h1>
-      <p>Промышленная робототехника, автоматизация и приборостроение</p>
-      <p>{triggerCatalog.length} правил в {categories.size} категориях</p></div></header>
+      <p>{triggerCatalog.length} правил в {categories.size} группах</p></div></header>
     <div className="rm-catalog">
-      <section className="rm-panel" aria-label="Категории триггеров">
-        <div className="rm-section-title"><h2>Категории</h2></div>
-        {Array.from(categories, ([name, rules]) => <button key={name} type="button" className="rm-cat"
-          aria-pressed={name === category} onClick={() => setCategory(name)}><span>{name}</span><Badge>{rules.length}</Badge></button>)}
+      <section className="rm-panel rm-catalog-groups" aria-labelledby="catalog-groups-title">
+        <h2 className="rm-catalog-heading" id="catalog-groups-title" tabIndex={-1}>Группы</h2>
+        {catalogGroups.map(({ name, rules, id }) => {
+          const countLabel = triggerNouns[pluralRules.select(rules.length) as keyof typeof triggerNouns]
+          return <button key={id} type="button" className="rm-cat"
+            aria-pressed={selected.id === id} aria-controls="catalog-rules" onClick={() => onGroupChange(id)}>
+            <span className="rm-cat-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d={categoryIcons[name] ?? 'M4 6h16 M4 12h16 M4 18h16'} />
+              </svg>
+            </span>
+            <span className="rm-stack"><strong>{name}</strong><span className="rm-meta">{rules.length} {countLabel}</span></span>
+          </button>
+        })}
       </section>
-      <section className="rm-panel" aria-label="Правила выбранной категории">
-        <div className="rm-section-title"><h2>{category}</h2></div>
-        <div className="rm-section-body">
-          {categories.get(category)?.map(rule => <details className="rm-rule" key={rule.id}>
-            <summary><Badge>{rule.id}</Badge> {rule.name}</summary>
-            <p>{rule.product}</p><p className="rm-meta">{rule.condition}</p>
-            <dl className="rm-rule-details">
-              <dt>Подсегмент</dt><dd>{rule.segment}</dd>
-              <dt>Направление</dt><dd>{rule.direction} · {rule.sign.toLocaleLowerCase('ru')} сигнал</dd>
-              <dt>Горизонт</dt><dd>{rule.horizon}</dd>
-              <dt>Что проверять</dt><dd>{rule.measure}</dd>
-              <dt>Формула или правило</dt><dd>{rule.formula}</dd>
-              <dt>Источник</dt><dd>{rule.origin}</dd>
-              <dt>Ссылки и места проверки</dt>
-              <dd className="rm-rule-references">
-                {rule.reference.split('\n').map((reference, index) => {
-                  const href = sourceUrl(reference)
-                  return <div key={index}>{href
-                    ? <a href={href} target="_blank" rel="noopener noreferrer">{reference}</a>
-                    : reference}</div>
-                })}
-              </dd>
-              <dt>Доступность данных</dt><dd>{rule.availability}</dd>
-              <dt>Автоматизация</dt><dd>{rule.automation}</dd>
-              <dt>Перед выводом</dt><dd>{rule.checks}</dd>
-            </dl>
-          </details>)}
-        </div>
+      <section id="catalog-rules" aria-labelledby="catalog-rules-title" className="rm-panel rm-catalog-rules">
+        <header className="rm-catalog-heading rm-catalog-rules-heading">
+          <h2 id="catalog-rules-title" ref={rulesTitle} tabIndex={-1}>{selected.name}</h2>
+          <button type="button" className="rm-text-button rm-catalog-back" onClick={() => {
+            document.getElementById('catalog-groups-title')?.focus()
+          }}>К группам</button>
+        </header>
+        <CatalogGroup key={selected.id} rules={selected.rules} />
       </section>
     </div>
   </section>

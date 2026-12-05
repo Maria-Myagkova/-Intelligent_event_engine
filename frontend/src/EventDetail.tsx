@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { sourceUrl } from './api'
 import { Badge, eventLink } from './Radar'
 import { actionFor, eventLabels, formatDay, formatStamp, isSourceRecord, laneLabels, loadEvent } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
+import type { CompletedWork, EventWork } from './eventWork'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
   const href = sourceUrl(url)
@@ -17,16 +19,37 @@ function ProofItem({ proof }: { proof: Proof }) {
   </div>
 }
 
-function ShareDialog({ event, action, section }: {
+function SourceFacts({ facts }: { facts: EventCard['display_facts'] }) {
+  const identifier = /^(?:номер|код|идентификатор|инн|огрн|оквэд|дата|период)(?:\s|$)/iu
+  const quantity = /^[+−-]?\d+(?:\s\d{3})*(?:[.,]\d+)?(?:\s*(?:₽|%|руб\.?|RUB|USD|EUR|[$€]|дн\.?|день|дня|дней))?$/iu
+  const tiles = facts.map(({ label, value }) => ({
+    label,
+    value,
+    metric: !identifier.test(label.trim()) && (typeof value === 'number' || quantity.test(value.trim())),
+  })).sort((a, b) => Number(b.metric) - Number(a.metric))
+
+  return <details open={facts.length <= 4}>
+    <summary>Сведения из источника</summary>
+    <dl className="rm-source-facts">
+      {tiles.map(({ label, value, metric }, index) => (
+        <div className="rm-source-fact" data-metric={metric} key={index}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  </details>
+}
+
+function ShareDialog({ event, action }: {
   event: EventCard
   action: ManagerAction | null
-  section: 'signals' | 'events'
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const summaryField = useRef<HTMLTextAreaElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
-  const link = new URL(eventLink(section, event.id), window.location.href).href
+  const link = new URL(eventLink(event.id), window.location.href).href
   const note = [
     `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
     eventLabels[event.event_type] ?? 'Событие компании',
@@ -91,12 +114,7 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
       <h3>Сработавший триггер</h3>
       <ul><li><Badge>{action.rule.id}</Badge><div>{action.rule.name}<p className="rm-meta">{action.why}</p></div></li></ul>
     </div>}
-    {event.display_facts.length > 0 && <details>
-      <summary>Сведения из источника</summary>
-      <dl className="rm-rule-details">{event.display_facts.map(({ label, value }, index) => (
-        <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
-      ))}</dl>
-    </details>}
+    {event.display_facts.length > 0 && <SourceFacts facts={event.display_facts} />}
     {extraProofs.length > 0 && <details>
       <summary>Подтверждающие фрагменты</summary>
       {extraProofs.map((proof, index) => <ProofItem key={index} proof={proof} />)}
@@ -122,18 +140,104 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
   </section>
 }
 
-export function EventDetail({ id, section, active, toggle, today }: {
+export function EventDetail({ onClose, ...detail }: Parameters<typeof EventDetailBody>[0] & { onClose: () => void }) {
+  const drawer = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = drawer.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
+  function close() {
+    drawer.current?.close()
+    onClose()
+  }
+
+  return <dialog ref={drawer} className="rm-drawer" aria-labelledby="drawer-title"
+    onCancel={event => {
+      if (event.target !== event.currentTarget) return
+      event.preventDefault()
+      close()
+    }}
+    onClick={event => { if (event.target === event.currentTarget) close() }}>
+    <header className="rm-drawer-head">
+      <h2 id="drawer-title">Карточка события</h2>
+      <button type="button" className="rm-secondary rm-close" aria-label="Закрыть карточку" onClick={close}>×</button>
+    </header>
+    <div className="rm-drawer-body"><EventDetailBody {...detail} /></div>
+  </dialog>
+}
+
+function CompletionForm({ event, title, onComplete }: {
+  event: EventCard
+  title: string
+  onComplete: (work: CompletedWork) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState(false)
+
+  function submit(eventSubmit: FormEvent) {
+    eventSubmit.preventDefault()
+    const outcome = comment.trim()
+    if (!outcome) {
+      setError(true)
+      field.current?.focus()
+      return
+    }
+
+    dialog.current?.close()
+    onComplete({
+      status: 'completed', subject: event.subject, title, comment: outcome, completedAt: new Date().toISOString(),
+    })
+  }
+
+  return <>
+    <button className="rm-secondary" type="button" onClick={() => dialog.current?.showModal()}>Завершить событие</button>
+    <dialog className="rm-dialog" ref={dialog} aria-labelledby="completion-title">
+      <header className="rm-toolbar">
+        <h2 id="completion-title">Завершить событие</h2>
+        <button type="button" className="rm-secondary rm-close" aria-label="Закрыть" onClick={() => dialog.current?.close()}>×</button>
+      </header>
+      <form className="rm-share-body rm-completion-form" onSubmit={submit} noValidate>
+        <label>Итог работы <span className="rm-meta">Обязательное поле</span>
+          <textarea ref={field} autoFocus required rows={4} maxLength={2000}
+            placeholder="Например, договорились вернуться к предложению в январе"
+            value={comment} aria-invalid={error} aria-describedby={error ? 'completion-error' : undefined}
+            onChange={event => { setComment(event.target.value); setError(false) }} />
+        </label>
+        {error && <p id="completion-error" role="alert">Укажите, чем закончилась работа по событию.</p>}
+        <div className="rm-inline">
+          <button type="submit" className="rm-primary">Сохранить в историю</button>
+          <button type="button" className="rm-secondary" onClick={() => dialog.current?.close()}>Отмена</button>
+        </div>
+      </form>
+    </dialog>
+  </>
+}
+
+function WorkOutcome({ work, onReopen }: { work: CompletedWork; onReopen: () => void }) {
+  return <section className="rm-panel rm-case-outcome" aria-labelledby="outcome-title">
+    <h2 id="outcome-title">Итог работы</h2>
+    <time className="rm-meta" dateTime={work.completedAt}>{formatStamp(work.completedAt)}</time>
+    <p>{work.comment}</p>
+    <button className="rm-secondary" type="button" onClick={onReopen}>Вернуть в работу</button>
+  </section>
+}
+
+function EventDetailBody({ id, work, onWorkChange, today }: {
   id: string
-  section: 'signals' | 'events'
-  active: boolean
-  toggle: () => void
+  work?: EventWork
+  onWorkChange: (value: EventWork | null) => void
   today: string
 }) {
   const [event, setEvent] = useState<EventCard | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const back = <a className="rm-back" href={`#${section}`}>← {section === 'events' ? 'Ко всем событиям' : 'К сигналам'}</a>
-
+  const active = work?.status === 'active'
+  const completed = work?.status === 'completed'
   useEffect(() => {
     const request = new AbortController()
     setError('')
@@ -146,7 +250,7 @@ export function EventDetail({ id, section, active, toggle, today }: {
   }, [id, attempt])
 
   if (!event) return <section className="rm-case">
-    {back}
+    {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
     <div className="rm-panel rm-empty">
       {error ? <div role="alert" className="rm-inline">{error}
         <button type="button" className="rm-secondary" onClick={() => setAttempt(attempt + 1)}>Повторить</button>
@@ -160,7 +264,6 @@ export function EventDetail({ id, section, active, toggle, today }: {
     ? event.subject : [event.subject, event.inn && `ИНН ${event.inn}`].filter(Boolean).join(' · ')
 
   return <section className="rm-case" aria-labelledby="case-title">
-    {back}
     <header className="rm-title rm-case-title">
       <div className="rm-pills">
         {action ? <>
@@ -168,11 +271,12 @@ export function EventDetail({ id, section, active, toggle, today }: {
           <Badge tone={action.urgent ? 'warm' : undefined}>{action.urgency}</Badge>
           <Badge>{action.importance} важность</Badge>
         </> : <Badge tone={event.lane === 'review' ? 'warm' : undefined}>{laneLabels[event.lane]}</Badge>}
-        {active && <Badge tone="ok">В работе</Badge>}
+        <Badge tone={active || completed ? 'ok' : 'neutral'}>{completed ? 'Завершено' : active ? 'В работе' : 'Новое'}</Badge>
       </div>
-      <h1 id="case-title">{title}</h1>
+      <h2 id="case-title">{title}</h2>
       <p>{holder}{event.modality === 'plan' ? ' · План' : event.modality === 'hypothesis' ? ' · Предположение' : ''}</p>
     </header>
+    {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
     <section className="rm-panel rm-case-action" aria-labelledby="action-title">
       <span className="rm-meta">{action?.kind === 'offer' ? 'Что предложить' : 'Следующий шаг'}</span>
       <h2 id="action-title">{action?.kind === 'risk' ? 'Проверить контрактный риск'
@@ -186,10 +290,12 @@ export function EventDetail({ id, section, active, toggle, today }: {
             : 'Откройте источник и проверьте, достаточно ли данных для продуктового правила.'}</p>}
       {action?.kind === 'risk' && <p className="rm-case-timing">{action.rule.product}.</p>}
       <div className="rm-inline">
-        {action && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'} onClick={toggle}>
+        {!completed && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'}
+          onClick={() => onWorkChange(active ? null : { status: 'active' })}>
           {active ? 'Вернуть в новые' : 'Взять в работу'}
         </button>}
-        <ShareDialog event={event} action={action} section={section} />
+        {!completed && <CompletionForm event={event} title={title} onComplete={onWorkChange} />}
+        <ShareDialog event={event} action={action} />
       </div>
     </section>
     <Sources event={event} action={action} />

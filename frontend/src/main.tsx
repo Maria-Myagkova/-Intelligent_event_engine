@@ -1,59 +1,49 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Catalog, Events, Signals } from './Radar'
+import { Catalog, Events, History } from './Radar'
 import { EventDetail } from './EventDetail'
 import { dayKey } from './radarData'
+import { readWork, workKey } from './eventWork'
+import type { EventWork } from './eventWork'
 import './style.css'
 import './radar.css'
 
 const navigation = {
-  signals: 'Сигналы',
-  events: 'Все события',
-  catalog: 'Каталог триггеров',
+  events: { label: 'Лента событий', icon: 'events' },
+  history: { label: 'История', icon: 'history' },
+  catalog: { label: 'Каталог триггеров', icon: 'catalog' },
 }
 type Section = keyof typeof navigation
 type Route = { section: Section; id?: string }
-const workKey = 'psb-radar.work.v1'
-
-function readRoute(): Route {
-  const [section, id] = window.location.hash.slice(1).split('/')
-  if (section === 'signals' || section === 'events') {
-    try {
-      return { section, id: id && decodeURIComponent(id) }
-    } catch {
-      return { section }
-    }
-  }
-  if (section === 'catalog') return { section }
-  return { section: 'signals' }
-}
-
-function storedWork(): Set<string> | null {
+function readRoute(hash = window.location.hash): Route {
+  const [path, id] = hash.slice(1).split('/')
+  const section = path === 'catalog' || path === 'history' ? path : 'events'
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(workKey) ?? '[]')
-    return new Set(Array.isArray(value) ? value.filter(item => typeof item === 'string') : [])
+    // Older links from both sections still open the same event in the unified feed.
+    return { section, id: (path === 'signals' || path === section) && id ? decodeURIComponent(id) : undefined }
   } catch {
-    return null
+    return { section }
   }
 }
 
 function App() {
   const [route, setRoute] = useState(readRoute)
-  const [visited, setVisited] = useState(() => new Set<Section>([route.section]))
-  const [work, setWork] = useState(() => storedWork() ?? new Set<string>())
+  const [visitedFeed, setVisitedFeed] = useState(route.section === 'events')
+  const [work, setWork] = useState(() => readWork() ?? new Map<string, EventWork>())
   const [today, setToday] = useState(() => dayKey())
   const [storageAvailable, setStorageAvailable] = useState(true)
 
   useEffect(() => {
-    function syncRoute() {
+    function syncRoute(event: HashChangeEvent) {
       const next = readRoute()
       setRoute(next)
-      setVisited(current => new Set(current).add(next.section))
-      window.scrollTo(0, 0)
+      if (next.section === 'events') setVisitedFeed(true)
+      const previous = readRoute(new URL(event.oldURL).hash).section
+      if (previous !== next.section) window.scrollTo(0, 0)
     }
     function syncWork(event: StorageEvent) {
       if (event.key === workKey || event.key === null) {
-        const next = storedWork()
+        const next = readWork()
         if (next) setWork(next)
       }
     }
@@ -67,40 +57,55 @@ function App() {
     }
   }, [])
 
-  function toggleWork(id: string) {
-    const next = (storageAvailable && storedWork()) || new Set(work)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
+  function updateWork(id: string, value: EventWork | null) {
+    const next = (storageAvailable && readWork()) || new Map(work)
+    if (value) next.set(id, value)
+    else next.delete(id)
     try {
       localStorage.setItem(workKey, JSON.stringify(Array.from(next)))
+      setStorageAvailable(true)
     } catch {
       setStorageAvailable(false)
     }
     setWork(next)
   }
 
+  function closeDetail() {
+    if (readRoute().id) window.history.replaceState(window.history.state, '', `#${route.section}`)
+    setRoute({ section: route.section })
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        document.getElementById(route.section === 'history' ? 'history-title' : 'events-title')
+          ?.focus({ preventScroll: true })
+      }
+    })
+  }
+
   return <div id="radar-manager">
-    <header className="rm-top">
-      <a className="rm-brand" href="#signals"><span className="rm-mark" aria-hidden="true" />ПСБ Радар</a>
+    <aside className="rm-sidebar">
+      <a className="rm-brand" href="#events"><span className="rm-mark" aria-hidden="true" />ПСБ Радар</a>
       <nav aria-label="Разделы">
-        {Object.entries(navigation).map(([section, label]) => <a key={section} href={`#${section}`}
-          aria-current={route.section === section ? 'page' : undefined}>{label}</a>)}
+        {Object.entries(navigation).map(([section, { label, icon }]) => <a key={section} href={`#${section}`}
+          aria-current={route.section === section ? 'page' : undefined}>
+          <span className="rm-nav-icon" data-icon={icon} aria-hidden="true" />{label}
+        </a>)}
       </nav>
-      {route.section === 'signals' && <span className="rm-segment">Робототехника, автоматизация и приборостроение</span>}
-    </header>
+      <div className="rm-segment"><span>Сегмент</span><strong>Робототехника, автоматизация и приборостроение</strong></div>
+    </aside>
     <main className="rm-main">
       {!storageAvailable && <p className="rm-storage-status" role="status">Статус работы доступен до закрытия страницы.</p>}
-      {visited.has('signals') && <div hidden={route.section !== 'signals' || Boolean(route.id)}>
-        <Signals work={work} today={today} />
+      {visitedFeed && <div hidden={route.section !== 'events'}>
+        <Events work={work} today={today} onOpen={id => setRoute({ section: 'events', id })} />
       </div>}
-      {visited.has('events') && <div hidden={route.section !== 'events' || Boolean(route.id)}>
-        <Events today={today} />
-      </div>}
-      {route.id && (route.section === 'signals' || route.section === 'events') && (
-        <EventDetail key={route.id} id={route.id} section={route.section} today={today}
-          active={work.has(route.id)} toggle={() => toggleWork(route.id!)} />
+      {route.section === 'history' && <History work={work} onOpen={id => setRoute({ section: 'history', id })} />}
+      {route.id && route.section !== 'catalog' && (
+        <EventDetail key={route.id} id={route.id} today={today}
+          work={work.get(route.id)} onWorkChange={value => updateWork(route.id!, value)} onClose={closeDetail} />
       )}
-      {route.section === 'catalog' && <Catalog />}
+      {route.section === 'catalog' && <Catalog groupId={route.id} onGroupChange={id => {
+        window.history.replaceState(window.history.state, '', id ? `#catalog/${encodeURIComponent(id)}` : '#catalog')
+        setRoute({ section: 'catalog', id })
+      }} />}
     </main>
   </div>
 }
