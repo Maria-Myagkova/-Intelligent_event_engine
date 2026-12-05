@@ -15,8 +15,10 @@ from backend.mvp.store import Store
 
 def test_real_evidence_and_ranking(tmp_path):
     with TestClient(create_app(tmp_path, live=False)) as client:
-        assert client.get("/health").json()["companies"] == 6
-        events = client.get("/api/v1/radar/events?limit=100").json()["items"]
+        assert client.get("/health").json()["companies"] >= 6
+        events = [*client.get("/api/v1/radar/events", params={"query": "Роботех"}).json()["items"],
+                  *client.get("/api/v1/radar/events", params={"query": "Тесвел"}).json()["items"],
+                  *client.get("/api/v1/radar/events", params={"query": "ТЕХНОРЭД"}).json()["items"]]
         cases = {event["event_type"]: event for event in events}
         plan = cases["investment_plan"]
         assert plan["inn"] == "5905062274" and plan["modality"] == "plan"
@@ -25,7 +27,7 @@ def test_real_evidence_and_ranking(tmp_path):
             products = plan["action"]["products"]
             assert [p["id"] for p in products] == ["equipment", "development"]
             assert products[1]["url"].endswith("/loans/creditbusiness")
-        assert cases["expansion"]["action"] is None
+        assert any(event['event_type'] == 'expansion' and event['inn'] == '5905062274' and not event['action'] for event in events)
         assert cases["product_registry"]["lane"] == "review"
         assert cases["contract_signed"]["action"] is None
         debt = next(event for event in events

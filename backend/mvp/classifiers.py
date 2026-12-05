@@ -157,7 +157,7 @@ def news_kind(title, body):
         ("support_awarded", r"получит.{0,35}субсиди|профинансиру\w*|выиграл\w*.{0,35}(отбор|грант)"),
         ("expansion", r"перешел к полному циклу|(?:открыл|запустил|ввел)\w*.{0,65}(комплекс|цех|производств|завод)"),
     ]
-    noise = re.search(r"выставк|конференц|преми|делегаци|соревновани|семинар|мастер-класс|обзор", title)
+    noise = re.search(r"выставк|конференц|преми|делегаци|соревновани|семинар|мастер-класс|обзор|экскурси", title)
     for label, pattern in rules:
         if re.search(pattern, title) and (not noise or label == "product_registry"):
             return label

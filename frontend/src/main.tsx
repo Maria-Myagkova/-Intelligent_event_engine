@@ -26,8 +26,8 @@ function readRoute(hash = window.location.hash): Route {
   const section = path === 'catalog' || path === 'history' || path === 'scoring' ? path : 'events'
   const query = new URLSearchParams(window.location.search)
   const requestedMode = new URLSearchParams(search).get('mode') ?? query.get('mode')
-  const mode = requestedMode === 'synthetic' || requestedMode === 'sample' || requestedMode === 'real'
-    ? requestedMode : requestedMode !== 'mixed' && query.get('data') === 'live' ? 'real' : 'mixed'
+  const mode = requestedMode === 'synthetic' || requestedMode === 'sample' || requestedMode === 'mixed'
+    ? requestedMode : 'real'
   try {
     // Older links from both sections still open the same event in the unified feed.
     const id = (path === 'signals' || path === section) && encodedId ? decodeURIComponent(encodedId) : undefined

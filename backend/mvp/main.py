@@ -54,15 +54,12 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
                 lane=lane, event_type=event_type, signals=signals, since=since, until=until,
                 query=query, offset=offset, limit=limit,
             )
-        if mode == "mixed":
-            entries = request.app.state.store.events(lane, event_type, signals)
-            return combined_page(
-                synthetic_feed(scoring_directory()) if os.getenv("RADAR_SCORING_DIR") else None,
-                entries, lane=lane, event_type=event_type, signals=signals,
-                since=since, until=until, query=query, offset=offset, limit=limit,
-            )
-        entries = request.app.state.store.events(lane, event_type, signals, since)
-        return {"items": entries[offset:offset + limit], "total": len(entries)}
+        entries = request.app.state.store.events(lane, event_type, signals)
+        return combined_page(
+            synthetic_feed(scoring_directory()) if mode == 'mixed' and os.getenv('RADAR_SCORING_DIR') else None,
+            entries, lane=lane, event_type=event_type, signals=signals,
+            since=since, until=until, query=query, offset=offset, limit=limit,
+        )
 
     @api.get("/api/v1/radar/events/{key}")
     def event(key: str, request: Request, mode: Literal["real", "synthetic", "mixed"] = "real"):

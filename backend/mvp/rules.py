@@ -44,7 +44,7 @@ def recommend(event: Event, today: date | None = None):
     if age < 0 or age > 120:
         return None
 
-    if event.kind == "tax_debt":
+    if event.kind in {"tax_debt", "tax_debt_appeared"}:
         return action(
             "T001", "ФНС опубликовала положительную задолженность",
             "Сумма относится к указанной дате среза ФНС.",
@@ -123,8 +123,9 @@ def recommend(event: Event, today: date | None = None):
 
 TRIGGER_BY_KIND = {
     "tax_debt": "T001", "tax_debt_change": "T002", "tax_offence": "T005",
+    "tax_debt_appeared": "T001", "tax_debt_decreased": "T007", "pilot_completed": "T066",
     "contract_signed": "T052", "tender_awarded": "T051", "rnp": "T059",
-    "product_announcement": "T061", "product_registry": "T062", "deployment": "T066",
+    "product_announcement": "T061", "product_registry": "T062",
     "expansion": "T067", "investment_plan": "T071", "support_program": "T095",
     "support_candidate": "T095", "grant_support": "T096", "support_awarded": "T096",
     "bankruptcy_review": "T024–T027", "court_review": "T011–T020",

@@ -158,7 +158,7 @@ export function Events({ work, today, mode, onOpen }: {
   const { query, days, range, importance, kind, status, sort } = filters
   const [delayedQuery, setDelayedQuery] = useState('')
   const term = query.trim().toLocaleLowerCase('ru')
-  const serverQuery = mode === 'mixed' || mode === 'synthetic' ? delayedQuery : ''
+  const serverQuery = delayedQuery
   useEffect(() => {
     const timer = window.setTimeout(() => setDelayedQuery(term.slice(0, 80)), 300)
     return () => window.clearTimeout(timer)
@@ -172,7 +172,7 @@ export function Events({ work, today, mode, onOpen }: {
     const stream = radarStream(null, bounds, rankedOnly, mode, serverQuery)
     if (rankedOnly && (mode === 'real' || mode === 'sample')) return [prioritizedStream(stream)]
     return sort === 'importance' && !rankedOnly && mode !== 'synthetic'
-      ? [stream, prioritizedStream(radarStream(null, bounds, true, mode === 'sample' ? 'sample' : 'real'))]
+      ? [stream, prioritizedStream(radarStream(null, bounds, true, mode === 'sample' ? 'sample' : 'real', serverQuery))]
       : [stream]
   }, [since, until, mode, rankedOnly, sort, serverQuery])
   const feed = useFeed(streams)

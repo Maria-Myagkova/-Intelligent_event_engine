@@ -151,6 +151,11 @@ class Store:
         with self.connection() as db:
             return db.execute("SELECT 1 FROM events WHERE id=?", (key,)).fetchone() is not None
 
+    def observations(self):
+        with self.connection() as db:
+            rows = db.execute('SELECT body, observed, changed FROM events ORDER BY published, id').fetchall()
+        return [(decode_event(row['body']), row['observed'], row['changed']) for row in rows]
+
     def add(self, event, notify=True):
         if not event.url or not re.match(r"^\d{4}-\d{2}-\d{2}$", event.published):
             raise ValueError("Нужны URL и дата публикации")
@@ -172,7 +177,7 @@ class Store:
             """, (event.key, event.published, old["observed"] if old else at, at, revision, write_json(payload)))
             news_age = (datetime.now(MSK).date() - date.fromisoformat(event.published)).days
             factual_update = event.stage == "fact" and event.kind in {
-                "expansion", "deployment", "grant_support", "support_awarded",
+                "expansion", "deployment", "pilot_completed", "grant_support", "support_awarded",
             } and 0 <= news_age <= 45
             if notify and event.company and event.company.active and (action or factual_update):
                 key = signature([event.episode or event.key, event.company.inn, event.stage,

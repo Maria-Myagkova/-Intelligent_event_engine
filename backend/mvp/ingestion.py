@@ -1,29 +1,50 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from pathlib import Path
 from threading import Event as ThreadEvent, Thread
 from time import monotonic
+from urllib.parse import urljoin
 import json
 import logging
 import re
 
 import httpx
 
-from .domain import Event, MSK, iso_day, signature
+from .domain import Company, Event, MSK, iso_day, signature
+from .public_feeds import collect_naurr, public_directory, resolve_directory_company
 from .sources import (
     BY_INN, MATERIALS, NEWS_SOURCES, PROGRAMS, RSS_SOURCES, TENDERS, article_record,
-    contract_events, date_in_text, debt_appearances, debt_changes, debt_elements, debt_release, discover_articles, live_profile, news_event,
-    read_debt, read_support, rss_records, seed_companies, support_events,
+    annual_financial_events, annual_registry_events, cache_fns_archive, contract_events, date_in_text, debt_appearances, debt_changes, debt_elements,
+    discover_articles, extract_debt, fns_releases, industry_news, live_profile, news_event, notice_events,
+    read_support, rss_records, seed_companies, support_events,
 )
 
 LOGGER = logging.getLogger(__name__)
+DIRECTORY_JOB = 'НАУРР · Реестр интеграторов и ФНС'
+CASES_JOB = 'НАУРР · Кейсы роботизации'
+DEBT_JOB = 'ФНС · Задолженность'
+FINANCIAL_JOB = 'ФНС · Доходы и расходы'
+HEADCOUNT_JOB = 'ФНС · Численность'
+OFFENCES_JOB = 'ФНС · Налоговые правонарушения'
+ARCHIVE_PAGES = {'ЦРБП': ('?page={}', 12), 'Роботизация 360': ('page/{}/', 12),
+                 'Тесвел': ('?PAGEN_1={}', 4), 'Роботех': ('?PAGEN_1={}', 4)}
 
 def choose_support(events):
     ordered = sorted(events, key=lambda e: (e.published, e.occurred or ""), reverse=True)
     financial = [event for event in ordered if event.kind == "grant_support"][:3]
     context = next((event for event in ordered if event.kind == "support_observed"), None)
     return financial + ([context] if context else [])
+
+
+def release_metadata(url, matches, companies, archive):
+    from zipfile import ZipFile
+    points = {(iso_day(row['elements'][0]['attributes'].get('ДатаСост')),
+               iso_day(row['elements'][0]['attributes'].get('ДатаДок'))) for row in matches}
+    day, published = next(iter(points)) if len(points) == 1 else (None, None)
+    with ZipFile(archive) as zipped:
+        count = sum(item.filename.lower().endswith('.xml') for item in zipped.infolist())
+    return {'source_url': url, 'source_as_of': day, 'published_at': published,
+            'matches': matches, 'scanned_inns': sorted(companies), 'xml_files': count}
 
 def add_seeds(store):
     companies = seed_companies()
@@ -51,6 +72,19 @@ def add_seeds(store):
     for event in seed_events:
         event.baseline = True
         store.add(event, notify=False)
+    snapshot = MATERIALS / 'public_backfill.json'
+    if snapshot.exists():
+        saved = json.loads(snapshot.read_text(encoding='utf8'))
+        for profile in saved['companies']:
+            store.update_company(Company(**profile), initial=True)
+        for row in saved['events']:
+            if row['company']:
+                row['company'] = Company(**row['company'])
+            row['baseline'] = True
+            store.add(Event(**row), notify=False)
+        coverage = store.folder / 'fns-debt-coverage.json'
+        if saved.get('fns_debt_releases') and not coverage.exists():
+            coverage.write_text(json.dumps(saved['fns_debt_releases'], ensure_ascii=False), encoding='utf8')
 
 class Collector:
     def __init__(self, store):
@@ -72,7 +106,10 @@ class Collector:
     def profiles(self, http):
         issues = []
         count = 0
-        for seed in BY_INN.values():
+        discovered = ({'inn': company.inn, 'name': company.name, 'aliases': company.aliases,
+                       'identity_url': company.url, 'role': company.role}
+                      for company in self.store.companies().values() if company.inn not in BY_INN)
+        for seed in [*BY_INN.values(), *discovered]:
             try:
                 self.store.update_company(live_profile(http, seed))
                 count += 1
@@ -81,6 +118,28 @@ class Collector:
         if not count:
             raise ValueError("; ".join(issues)[:360])
         return count, "; ".join(issues)[:360] or None, None
+
+    def industry_registry(self, http):
+        entries = public_directory(http)
+        failures = 0
+        matched = 0
+        for entry in entries:
+            try:
+                company = resolve_directory_company(http, entry)
+                if company:
+                    if company.inn not in BY_INN:
+                        self.store.update_company(company)
+                    matched += 1
+            except (ValueError, KeyError, httpx.HTTPError):
+                failures += 1
+        if not matched:
+            raise ValueError('Не удалось подтвердить ни одного участника отраслевого реестра по ФНС')
+        return matched, f'Ошибки поиска в ФНС: {failures}.' if failures else None, signature(entries)
+
+    def industry_cases(self, http):
+        roster = self.store.companies()
+        version = signature(sorted((key, company.aliases) for key, company in roster.items()))
+        return collect_naurr(http, self.store, backfill=self.store.source(CASES_JOB).get('version') != version, version=version)
 
     def support(self, http):
         count, success, failures = 0, 0, []
@@ -99,51 +158,95 @@ class Collector:
         return count, "; ".join(failures)[:360] or None, None
 
     def debt(self, http):
-        url = debt_release(http)
-        previous_url = self.store.source("ФНС · Задолженность").get("version")
-        if previous_url == url:
-            return 0, None, url
-        records = read_debt(http, self.store.companies(), url, self.store.folder)
-        if previous_url:
-            previous = read_debt(http, self.store.companies(), previous_url, self.store.folder)
-        else:
-            previous = []
-        changes = list(debt_changes(previous, records))
-        compared_inns = {event.company.inn for event in changes}
-        observations = [self.store.add(e, notify=e.company.inn not in compared_inns) for e in records]
-        return sum(observations) + sum(self.store.add(e) for e in changes), None, url
+        urls = fns_releases(http, 'debtam')[:2]
+        companies = self.store.companies()
+        version = signature([urls, sorted(companies)])
+        state = self.store.source(DEBT_JOB)
+        if state.get('version') == version:
+            return 0, None, version
+        count = 0
+        previous, previous_events = None, []
+        releases = []
+        for url in reversed(urls):
+            archive = cache_fns_archive(http, url, self.store.folder, 'debt')
+            matches = extract_debt(archive, companies)
+            current = release_metadata(url, matches, companies, archive)
+            releases.append({key: value for key, value in current.items() if key != 'matches'} |
+                            {'observed_inns': sorted({row['inn'] for row in matches})})
+            events = list(debt_elements(matches, companies, url))
+            comparisons = list(debt_changes(previous_events, events))
+            if previous:
+                comparisons.extend(debt_appearances(previous, current, events))
+            compared_inns = {event.company.inn for event in comparisons}
+            notify = bool(state.get('last_success') and url == urls[0])
+            count += sum(self.store.add(event, notify=notify and event.company.inn not in compared_inns) for event in events)
+            count += sum(self.store.add(event, notify=notify) for event in comparisons)
+            previous, previous_events = current, events
+        path = self.store.folder / 'fns-debt-coverage.json'
+        previous_releases = json.loads(path.read_text(encoding='utf8')) if path.exists() else []
+        history = {entry['source_url']: entry for entry in previous_releases + releases}
+        temporary = path.with_suffix('.tmp')
+        temporary.write_text(json.dumps(list(history.values()), ensure_ascii=False), encoding='utf8')
+        temporary.replace(path)
+        return count, None, version
 
-    def _read_article(self, http, name, url, companies):
+    def financial(self, http):
+        url = fns_releases(http, 'revexp')[0]
+        companies = self.store.companies()
+        version = signature([url, sorted(companies)])
+        if self.store.source(FINANCIAL_JOB).get('version') == version:
+            return 0, None, version
+        count = sum(self.store.add(event, notify=False) for event in annual_financial_events(http, companies, url, self.store.folder))
+        return count, None, version
+
+    def annual_registry(self, http, name, dataset):
+        url = fns_releases(http, dataset)[0]
+        companies = self.store.companies()
+        version = signature([url, sorted(companies)])
+        if self.store.source(name).get('version') == version:
+            return 0, None, version
+        count = sum(self.store.add(event, notify=False) for event in annual_registry_events(http, companies, url, self.store.folder, dataset))
+        return count, None, version
+
+    def _read_article(self, http, name, url, companies, *, notify=True):
         if self.store.has_event("news:" + signature(url.rstrip("/"))[:24]):
             return False
         data = article_record(http, name, url)
         if not data:
             return False
-        if event := news_event(data, companies):
+        if event := news_event(data, companies) or industry_news(data):
             earliest = (datetime.now(MSK).date() - timedelta(days=180)).isoformat()
             if event.published >= earliest:
-                return self.store.add(event)
+                return self.store.add(event, notify=notify)
         return False
 
     def news(self, http, name, url, prefix):
         companies = self.store.companies()
-        links = discover_articles(http, url, prefix)
+        links = dict(discover_articles(http, url, prefix))
         count, errors = 0, []
-        # Bounded scan over first-page links, including pages whose headline does not identify the company.
-        for link, title in links[:12]:
+        backfill = name in ARCHIVE_PAGES and self.store.source(f'Новости · {name}').get('version') is None
+        if backfill:
+            page_url, total = ARCHIVE_PAGES[name]
+            for page in range(2, total + 1):
+                try:
+                    links.update(discover_articles(http, urljoin(url, page_url.format(page)), prefix))
+                except (httpx.HTTPError, ValueError) as error:
+                    errors.append(str(error)[:130])
+                    break
+        for link in list(links)[:140 if backfill else 18]:
             if link.rstrip("/") in {url.rstrip("/") for url in PROGRAMS}:
                 continue
             try:
-                count += self._read_article(http, name, link, companies)
+                count += self._read_article(http, name, link, companies, notify=not backfill)
             except Exception as exc:
                 errors.append(str(exc)[:130])
-        return count, f"Ошибки чтения отдельных публикаций ({len(errors)}): {errors[0]}" if errors else None, None
+        return count, f"Ошибки чтения отдельных публикаций ({len(errors)}): {errors[0]}" if errors else None, 'archive-v1' if backfill else None
 
     def rss(self, http, name, url):
         companies = self.store.companies()
         count = 0
         for record in rss_records(http, name, url):
-            if event := news_event(record, companies):
+            if event := news_event(record, companies) or industry_news(record):
                 count += self.store.add(event)
         return count, None, None
 
@@ -153,7 +256,7 @@ class Collector:
         lookback = (today - timedelta(days=120)).isoformat()
         count, success, failures = 0, 0, []
         coverage = False
-        for term in ("роботизированный комплекс", "роботизированная ячейка", "промышленный робот"):
+        for term in ("роботизированный комплекс", "роботизированная ячейка", "промышленный робот", "робот", "паллетайзер"):
             for law in ("44", "223"):
                 try:
                     params = {"query": term, "law": law, "state": "all", "published_from": lookback, "limit": "100"}
@@ -164,6 +267,8 @@ class Collector:
                         coverage |= data.get("market_complete") is not True
                         for event in contract_events(data, companies):
                             count += self.store.add(event)
+                        for event in notice_events(data):
+                            count += self.store.add(event, notify=False)
                         if not data.get("next_cursor"):
                             break
                         params["cursor"] = data["next_cursor"]
@@ -203,9 +308,14 @@ class Collector:
     def jobs(self):
         from functools import partial
         return {
+            DIRECTORY_JOB: (86400, self.industry_registry),
+            CASES_JOB: (1800, self.industry_cases),
             "ФНС · Реестр МСП": (86400, self.profiles),
             "ФНС · Получатели поддержки": (14400, self.support),
-            "ФНС · Задолженность": (21600, self.debt),
+            DEBT_JOB: (21600, self.debt),
+            FINANCIAL_JOB: (21600, self.financial),
+            HEADCOUNT_JOB: (86400, partial(self.annual_registry, name=HEADCOUNT_JOB, dataset='sshr2019')),
+            OFFENCES_JOB: (86400, partial(self.annual_registry, name=OFFENCES_JOB, dataset='taxoffence')),
             "СпросРадар · Закупки": (3600, self.procurements),
             "ЦРБП · Программы": (21600, self.programs),
             **{f"Новости · {name}": (1800, partial(self.news, name=name, url=url, prefix=prefix))
@@ -261,7 +371,7 @@ class Scheduler:
                             delay = min(delay, 300)
                         due[name] = clock + delay
                     if manual or due[name] <= clock:
-                        executor = debt_pool if name == "ФНС · Задолженность" else pool
+                        executor = debt_pool if name in {DEBT_JOB, FINANCIAL_JOB, HEADCOUNT_JOB, OFFENCES_JOB} else pool
                         pending[name] = executor.submit(self.collector.run, name, fn)
                 self.wake.wait(1)
                 self.wake.clear()

@@ -67,6 +67,11 @@ export const eventLabels: Record<string, string> = {
   support_awarded: 'Результат отбора или финансирование',
   support_candidate: 'Возможная применимость программы',
   tax_debt_change: 'Изменилась задолженность по срезам',
+  tax_debt_decreased: 'Уменьшилась опубликованная задолженность',
+  financial_snapshot: 'Опубликованы годовые доходы и расходы',
+  headcount_snapshot: 'Опубликована среднесписочная численность',
+  tax_offence: 'ФНС опубликовала налоговое правонарушение',
+  pilot_completed: 'Завершён промышленный пилот',
   court_review: 'Сообщение о суде',
   bankruptcy_review: 'Сообщение о банкротстве',
   contract_signed: 'Подписан контракт',
@@ -162,11 +167,11 @@ function windowedStream(window: EventWindow, load: (offset: number, signal: Abor
   }
 }
 
-export function radarLink(section: string, id?: string, mode: DataMode = 'mixed') {
-  return `#${section}${id ? '/' + encodeURIComponent(id) : ''}${mode === 'mixed' ? '' : '?mode=' + mode}`
+export function radarLink(section: string, id?: string, mode: DataMode = 'real') {
+  return `#${section}${id ? '/' + encodeURIComponent(id) : ''}${mode === 'real' ? '' : '?mode=' + mode}`
 }
 
-export function radarStream(lane: Lane | null, window: EventWindow, signals = false, mode: DataMode = 'mixed', query = ''): Stream {
+export function radarStream(lane: Lane | null, window: EventWindow, signals = false, mode: DataMode = 'real', query = ''): Stream {
   async function load(offset: number, signal: AbortSignal) {
     if (mode === 'sample') {
       const term = query.toLocaleLowerCase('ru')
@@ -177,15 +182,13 @@ export function radarStream(lane: Lane | null, window: EventWindow, signals = fa
     const params = new URLSearchParams({ offset: String(offset), limit: String(pageSize) })
     if (lane) params.set('lane', lane)
     if (signals) params.set('signals', 'true')
-    if (mode !== 'real') {
-      params.set('mode', mode)
-      if (window.since) params.set('since', window.since)
-      if (window.until) params.set('until', window.until)
-      if (query) params.set('query', query)
-    }
+    if (mode !== 'real') params.set('mode', mode)
+    if (window.since) params.set('since', window.since)
+    if (window.until) params.set('until', window.until)
+    if (query) params.set('query', query)
     return api<ApiPage<EventCard>>(`/api/v1/radar/events?${params}`, { signal })
   }
-  if (mode === 'real' || mode === 'sample') return windowedStream(window, load)
+  if (mode === 'sample') return windowedStream(window, load)
   return async (offset, signal) => {
     const { items, total } = await load(offset, signal)
     return { items, total, next: offset + pageSize < total ? offset + pageSize : null }

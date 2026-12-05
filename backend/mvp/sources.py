@@ -18,7 +18,6 @@ from .domain import Company, Event, MSK, iso_day, rub, signature
 MATERIALS = Path(__file__).with_name("fixtures")
 FNS_MSP = "https://rmsp.nalog.ru/search-proc.json"
 FNS_SUPPORT = "https://rmsp-pp.nalog.ru/search-proc.json"
-DEBT_PASSPORT = "https://www.nalog.gov.ru/opendata/7707329152-debtam/"
 TENDERS = "https://sprosradar.ru/api/tenders"
 CATEGORIES = {1: "Микропредприятие", 2: "Малое предприятие", 3: "Среднее предприятие"}
 CRP = "https://crp.gov.ru"
@@ -29,18 +28,22 @@ NEWS_SOURCES = [
     ("Тесвел", "https://teswel.ru/news/", "/news/"),
     ("Роботех", "https://robotech.digital/articles/", "/articles/"),
     ("ТЕХНОРЭД", "https://technored.ru/news/", "/news/"),
+    ("Роботизация 360", "https://robo360.ru/news/", "/news/"),
+    ("ФРП Санкт-Петербурга", "https://frp.spb.ru/news/", "/news/"),
 ]
 RSS_SOURCES = [
     ("РБК", "https://rssexport.rbc.ru/rbcnews/news/30/full.rss"),
     ("ТАСС", "https://tass.ru/rss/v2.xml"),
     ("Интерфакс", "https://www.interfax.ru/rss.asp"),
     ("CNews", "https://www.cnews.ru/inc/rss/news.xml"),
+    ("Хабр · Робототехника", "https://habr.com/ru/rss/hub/robot/all/"),
 ]
 PROGRAMS = [
     CRP + "/news/startoval-dopolnitelnyy-otbor-na-kompensatsiyu-zatrat-na-robotizatsiyu-proizvodstva/",
 ]
 MONTHS = dict(zip("января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split(), range(1, 13)))
 MARKET_TERMS = re.compile(r"роботизац|робототехник|промышленн\w+\s+робот", re.I)
+INDUSTRIAL_NEWS = re.compile(r"промышленн\w+\s+робот|роботизированн\w+\s+(?:склад|цех|лини|ячей|комплекс)|роботизац\w*\s+(?:производств|промышленност|склад|сварк|завод)|складск\w+\s+робот|беспилотн\w+\s+погрузчик", re.I)
 CORPUS = json.loads((MATERIALS / "companies.json").read_text(encoding="utf8"))
 BY_INN = {entry["inn"]: entry for entry in CORPUS}
 
@@ -148,12 +151,14 @@ def debt_changes(previous, current):
             continue
         before = Decimal(other.facts["total_amount"])
         after = Decimal(event.facts["total_amount"])
-        if before <= 0 or after <= before:
+        if before <= 0 or after == before:
             continue
+        raised = after > before
         yield Event(
-            f"debt-rise:{event.company.inn}:{event.occurred}", "tax_debt_change",
-            "Выросла опубликованная налоговая задолженность",
-            f"В сопоставимых выпусках ФНС сумма выросла с {rub(before)} до {rub(after)}.",
+            f"debt-{'rise' if raised else 'fall'}:{event.company.inn}:{event.occurred}",
+            'tax_debt_change' if raised else 'tax_debt_decreased',
+            'Выросла опубликованная задолженность' if raised else 'Уменьшилась опубликованная задолженность',
+            f"В сопоставимых выпусках ФНС сумма изменилась с {rub(before)} до {rub(after)}.",
             event.source, event.url, event.published, event.occurred, company=event.company,
             facts={"Предыдущий срез": other.occurred, "Изменение": rub(after - before), "Сумма на дату среза": rub(after)},
             evidence=other.evidence + event.evidence, notes=list(event.notes),
@@ -204,16 +209,19 @@ def extract_debt(archive, companies):
                 })
     return matches
 
-def debt_release(http):
-    response = http.get(DEBT_PASSPORT)
+def fns_releases(http, dataset):
+    passport = f'https://www.nalog.gov.ru/opendata/7707329152-{dataset}/'
+    response = http.get(passport)
     response.raise_for_status()
-    for link in html.fromstring(response.content).xpath("//a/@href"):
-        if re.fullmatch(r"https://file\.nalog\.ru/opendata/7707329152-debtam/data-\d+-structure-\d+\.zip", link):
-            return link
-    raise ValueError("В паспорте ФНС не найден актуальный выпуск")
+    pattern = rf'https://(?:file|data)\.nalog\.ru/opendata/7707329152-{dataset}/data-\d{{8}}-structure-\d{{8}}\.zip'
+    links = {link for link in html.fromstring(response.content).xpath('//a/@href') if re.fullmatch(pattern, link)}
+    if not links:
+        raise ValueError('В паспорте ФНС не найден выпуск')
+    by_filename = {Path(urlsplit(link).path).name: link for link in sorted(links)}
+    return [by_filename[name] for name in sorted(by_filename, reverse=True)]
 
-def read_debt(http, companies, url, folder):
-    final = folder / ("debt-" + Path(urlsplit(url).path).name)
+def cache_fns_archive(http, url, folder, name):
+    final = folder / (name + '-' + Path(urlsplit(url).path).name)
     partial = final.with_suffix(".partial")
     if not final.exists():
         with http.stream("GET", url) as response:
@@ -228,7 +236,49 @@ def read_debt(http, companies, url, folder):
             if not zipped.namelist():
                 raise ValueError("Пустой архив ФНС")
         partial.replace(final)
-    return list(debt_elements(extract_debt(final, companies), companies, url))
+    return final
+
+
+def annual_financial_events(http, companies, url, folder):
+    archive = cache_fns_archive(http, url, folder, 'revexp')
+    for record in extract_debt(archive, companies):
+        meta = record['elements'][0]['attributes']
+        day = iso_day(meta.get('ДатаСост'))
+        published = iso_day(meta.get('ДатаДок'))
+        metrics = next((item['attributes'] for item in record['elements'] if item['tag'] == 'СведДохРасх'), {})
+        if not day or not published or not {'СумДоход', 'СумРасход'}.issubset(metrics):
+            continue
+        income, expense = metrics['СумДоход'], metrics['СумРасход']
+        company = companies[record['inn']]
+        yield Event(f'financial:{company.inn}:{day}:{published}', 'financial_snapshot', 'Опубликованы годовые доходы и расходы',
+                    f'ФНС опубликовала годовые показатели по ИНН {company.inn}.', 'ФНС · Доходы и расходы', url,
+                    published, day, company=company,
+                    facts={'Доходы по записи': rub(income), 'Расходы по записи': rub(expense), 'income': income, 'expense': expense},
+                    evidence=[{'quote': f'Запись ФНС по ИНН {company.inn}', 'url': url,
+                               'locator': {'xml_file': record['source_member'], 'record_id': meta.get('ИдДок')}}],
+                    notes=['Годовые данные. Сумма доходов по набору ФНС может отличаться от выручки.'])
+
+
+def annual_registry_events(http, companies, url, folder, dataset):
+    if dataset == 'sshr2019':
+        kind, title, tag, attribute, label = 'headcount_snapshot', 'Опубликована среднесписочная численность', 'СведССЧР', 'КолРаб', 'Численность по записи'
+    else:
+        kind, title, tag, attribute, label = 'tax_offence', 'ФНС опубликовала налоговое правонарушение', 'СведНаруш', 'СумШтраф', 'Сумма штрафа по записи'
+    for record in extract_debt(cache_fns_archive(http, url, folder, dataset), companies):
+        meta = record['elements'][0]['attributes']
+        day, published = iso_day(meta.get('ДатаСост')), iso_day(meta.get('ДатаДок'))
+        values = [item['attributes'][attribute] for item in record['elements']
+                  if item['tag'] == tag and attribute in item['attributes']]
+        if not day or not published or not values:
+            continue
+        value = sum(Decimal(item) for item in values)
+        company = companies[record['inn']]
+        source = 'ФНС · Численность' if dataset == 'sshr2019' else 'ФНС · Налоговые правонарушения'
+        fact = int(value) if dataset == 'sshr2019' else rub(value)
+        yield Event(f'{dataset}:{company.inn}:{day}:{published}', kind, title, f'{title} по ИНН {company.inn}.',
+                    source, url, published, day, company=company, facts={label: fact, 'value': str(value)},
+                    evidence=[{'quote': f'Запись ФНС по ИНН {company.inn}', 'url': url,
+                               'locator': {'xml_file': record['source_member'], 'record_id': meta.get('ИдДок')}}])
 
 def related_companies(text, companies):
     # Match words with inflections outside the quoted name only. "Роботех" cannot match "роботехника".
@@ -283,7 +333,8 @@ def article_record(http, name, url):
         body = next((clean(text) for text in description if len(clean(text)) > 70), body)
     if not title or len(body) < 70 or not published:
         return None
-    return {"source": name, "url": url, "title": title, "published": published, "body": body}
+    return {"source": name, "url": url, "title": title, "published": published, "body": body,
+            "excerpt": clean(body)[:245]}
 
 def discover_articles(http, url, prefix):
     response = http.get(url)
@@ -292,12 +343,17 @@ def discover_articles(http, url, prefix):
     found = {}
     for node in html.fromstring(response.content).xpath("//a[@href]"):
         text = clean(node.text_content())
+        if not text:
+            headings = node.getparent().xpath('.//h2 | .//h3 | .//h4')
+            text = clean(headings[0].text_content()) if headings else ''
         link = urlsplit(urljoin(str(response.url), node.get("href")))
         path = link.path.rstrip("/")
         if (link.scheme == "https" and link.hostname == host and path.startswith(prefix)
-                and path != prefix.rstrip("/") and "." not in path.rsplit("/", 1)[-1]
+                and path != prefix.rstrip("/") and not re.search(r"/page/\d+$", path)
+                and "." not in path.rsplit("/", 1)[-1]
                 and len(path.rsplit("/", 1)[-1]) > 8 and (len(text) >= 12 or text == "Читать")):
-            found[link._replace(query="", fragment="").geturl()] = text
+            label = clean(node.getparent().getparent().text_content())[:240] if text == "Читать" else text
+            found[link._replace(query="", fragment="").geturl()] = label
     if not found:
         raise ValueError("В ленте не найдены ссылки на публикации")
     return list(found.items())
@@ -365,6 +421,30 @@ def news_event(record, companies):
                  evidence=evidence, notes=notes, method=method,
                  scope=scope, episode=record.get("episode"))
 
+
+def industry_news(record):
+    title, body = record['title'], record['body']
+    if not INDUSTRIAL_NEWS.search(title + ' ' + body[:850]):
+        return None
+    if re.search(r'выставк|форум|конференц|вебинар|семинар|преми|соревновани|экскурси|визит|подготовк.{0,20}кадр|готовить специалистов', title, re.I):
+        return None
+    rules = [
+        ('support_awarded', 'context', r'одобрил\w* за[её]м|получил\w* за[её]м|одобрен\w* заявк'),
+        ('support_program', 'context', r'(?:расширил|открыл|объявил|запускает).{0,45}(?:программ|отбор|субсид)'),
+        ('investment_plan', 'plan', r'планиру\w*|начн[её]т|внедрит|появитс|запустит|готовят проект'),
+        ('deployment', 'context', r'запустил[аи]?\b|внедрил[аи]?\b|автоматизировал[аи]?\b|заработал[аи]?\b|поставил[аи]?\b|роботизировал[аи]?\b'),
+    ]
+    match = next(((kind, stage) for kind, stage, pattern in rules if re.search(pattern, title, re.I)), None)
+    if not match:
+        return None
+    kind, stage = match
+    return Event('news:' + signature(record['url'].rstrip('/'))[:24], kind, title,
+                 'Отраслевая публикация о промышленной роботизации.', record['source'], record['url'],
+                 record['published'], stage=stage, scope='market',
+                 evidence=[{'quote': clean(body)[:245], 'url': record['url']}],
+                 notes=['Для рекомендации нужно отдельно подтвердить юрлицо, его роль и потребность.'],
+                 method='Фильтр промышленной тематики и стадии по тексту')
+
 def rss_records(http, name, url):
     response = http.get(url)
     response.raise_for_status()
@@ -416,4 +496,23 @@ def contract_events(payload, companies):
                 notes.append("Источник не подтвердил действующую стадию исполнения. Уточнить стадию перед предложением.")
             yield Event(f"contract:{reg}:{company.inn}", "contract_signed", "Подписан контракт",
                         subject, "СпросРадар · Реестр контрактов ЕИС", url, signed, signed, stage, company,
-                        facts, notes=notes, method="TF-IDF и линейный SVM + реквизиты контракта")
+                        facts, evidence=[{"quote": f"Реестровый номер {reg}, поставщик ИНН {company.inn}", "url": url}],
+                        notes=notes, method="TF-IDF и линейный SVM + реквизиты контракта")
+
+
+def notice_events(payload):
+    for notice in payload.get('results', []):
+        number = notice.get('purchase_number')
+        url = notice.get('canonical_url') or notice.get('eis_url') or ''
+        published = iso_day(notice.get('source_published_at'))
+        title = clean(notice.get('title'))
+        if not number or not published or urlsplit(url).hostname != 'zakupki.gov.ru' or not industrial_purchase(title):
+            continue
+        facts = {'Номер закупки': str(number), 'Заказчик': notice.get('customer_name'),
+                 'Срок подачи по извещению': notice.get('application_deadline')}
+        if notice.get('price') is not None and notice.get('currency') == 'RUB':
+            facts['Начальная цена'] = rub(notice['price'])
+        yield Event(f'notice:{number}', 'procurement_notice', title, 'Профильное извещение ЕИС.',
+                    'СпросРадар · Извещения ЕИС', url, published, stage='context', scope='market', facts=facts,
+                    evidence=[{'quote': title, 'url': url}],
+                    notes=['Извещение описывает закупку. Подтверждение поставщика и подписания берётся из реестра контрактов.'])
