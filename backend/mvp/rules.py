@@ -7,8 +7,8 @@ from .domain import Event, MSK
 BANK = "https://www.psbank.ru/business"
 PRODUCTS = {
     "equipment": ("Кредит ПСБ на оборудование", BANK + "/loans/kredit-na-oborudovanie-dlya-biznesa"),
-    "development": ("Кредит ПСБ на развитие бизнеса", BANK + "/loans/kredit-dlya-ooo"),
-    "working": ("Оборотное финансирование ПСБ", BANK + "/loans/creditbusiness"),
+    "development": ("Кредит-Бизнес ПСБ", BANK + "/loans/creditbusiness"),
+    "working": ("Возобновляемая кредитная линия ПСБ", BANK + "/loans/open_limit"),
     "contract": ("Кредит ПСБ на исполнение госконтракта", BANK + "/loans/contractual"),
     "guarantee": ("Банковская гарантия ПСБ", BANK + "/loans/guaranties"),
     "rko": ("Расчётный счёт ПСБ", BANK + "/cashservice"),
@@ -98,9 +98,9 @@ def recommend(event: Event, today: date | None = None):
             "Уточнить предстоящие закупки, утверждённый бюджет и незакрытую потребность в финансировании.",
             [
                 recommendation("equipment", 85, "Планируется оснащение нового производственного корпуса.",
-                               "Уточнить перечень оборудования и предполагаемые сроки закупки."),
-                recommendation("development", 65, "Возможны затраты на расширение площадки.",
-                               "Проверить этапы проекта и долю уже привлечённого финансирования."),
+                               "Уточнить перечень, стоимость и сроки закупки. Сопоставить сумму с лимитом продукта."),
+                recommendation("development", 65, "Инвестиционное финансирование может покрыть более широкий этап расширения.",
+                               "Уточнить незакрытую сумму и сверить минимальный размер кредита и обеспечение."),
             ],
         ) if event.facts.get("project_evidence") else None
     if event.kind == "expansion" and event.facts.get("future_spend"):

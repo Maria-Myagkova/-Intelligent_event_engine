@@ -22,7 +22,9 @@ def test_real_evidence_and_ranking(tmp_path):
         assert plan["inn"] == "5905062274" and plan["modality"] == "plan"
         assert plan["identity"]["status"] == "verified"
         if (datetime.now(MSK).date() - datetime.fromisoformat(plan["source"]["published_at"]).date()).days in range(121):
-            assert [p["id"] for p in plan["action"]["products"]] == ["equipment", "development"]
+            products = plan["action"]["products"]
+            assert [p["id"] for p in products] == ["equipment", "development"]
+            assert products[1]["url"].endswith("/loans/creditbusiness")
         assert cases["expansion"]["action"] is None
         assert cases["product_registry"]["lane"] == "review"
         assert cases["contract_signed"]["action"] is None
