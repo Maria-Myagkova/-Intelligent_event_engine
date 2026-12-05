@@ -442,7 +442,7 @@ function EventDetailBody({ id, work, onWorkChange }: {
         <ShareDialog event={event} action={action} />
       </div>
     </section>
-    <CompanyHistory event={event} refresh={() => setAttempt(value => value + 1)} />
     <Sources event={event} action={action} />
+    <CompanyHistory event={event} refresh={() => setAttempt(value => value + 1)} />
   </section>
 }

@@ -587,7 +587,8 @@
 }
 .rm-products { display: grid; gap: .8rem; margin-block: 1rem; padding-left: 1.5rem; }
 .rm-products li p { margin: .25rem 0; }
-#radar-manager .rm-company-history {--history-padding:clamp(16px,2.8vw,24px);margin-bottom:16px}
+#radar-manager .rm-company-history {--history-padding:clamp(16px,2.8vw,24px)}
+#radar-manager .rm-case-proof + .rm-company-history {margin-top:16px}
 #radar-manager .rm-history-header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px var(--history-padding)}
 #radar-manager .rm-history-toggle {display:grid;place-items:center;flex:none;inline-size:44px;block-size:44px;border:0;border-radius:12px;background:var(--soft);color:var(--violet-deep);cursor:pointer}
 #radar-manager .rm-history-toggle:hover {background:var(--lav)}
