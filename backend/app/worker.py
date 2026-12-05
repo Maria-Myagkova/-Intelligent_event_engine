@@ -110,7 +110,9 @@ def process_one():
                     if doc.lease_token == token:
                         now = utcnow()
                         delay, status = retry_delay(exc, doc.attempts, now)
-                        will_retry = delay is not None and doc.attempts < MAX_ATTEMPTS
+                        will_retry = delay is not None
+                        if will_retry and doc.attempts >= MAX_ATTEMPTS:
+                            delay = max(delay, timedelta(minutes=30))
                         doc.status = 'queued' if will_retry else 'failed'
                         doc.retry_at = now + delay if delay and (will_retry or status == 429) else None
                         doc.processing_meta = {**doc.processing_meta, 'retry_http_status': status}

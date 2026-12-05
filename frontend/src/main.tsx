@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import { Radar } from './Radar'
 
 const types: Record<string, string> = {
   contract_signed: 'Новый контракт', business_expansion: 'Расширение бизнеса', tax_debt: 'Налоговая задолженность',
@@ -8,7 +9,7 @@ const types: Record<string, string> = {
   support_program: 'Программа поддержки', hiring_growth: 'Рост найма',
   tender_awarded: 'Победа в закупке', contract_cancelled: 'Расторжение договора', sales_channel: 'Новый канал сбыта',
   capital_change: 'Изменение капитала или структуры', enforcement: 'Взыскание', insolvency: 'Сведения о банкротстве',
-  funding_raised: 'Привлечено финансирование',
+  funding_raised: 'Привлечено финансирование', grant_awarded: 'Присуждён грант', business_closure: 'Закрытие объектов', industry_change: 'Изменение рынка', other_business_event: 'Другой факт бизнеса',
 }
 const statuses: Record<string, string> = { queued: 'В очереди', processing: 'Извлекаем события', done: 'Обработан', needs_review: 'Нужна проверка', failed: 'Ошибка обработки' }
 const roles: Record<string, string> = { supplier: 'Поставщик', customer: 'Заказчик', debtor: 'Должник', claimant: 'Истец', defendant: 'Ответчик', company: 'Компания', program: 'Программа', industry: 'Отрасль', unknown: 'Роль не определена' }
@@ -57,7 +58,7 @@ const factValue = (event: RadarEvent, name: string) => {
 }
 
 function App() {
-  const [view, setView] = useState<'events' | 'documents' | 'notifications'>('events')
+  const [view, setView] = useState<'radar' | 'events' | 'documents' | 'notifications'>('radar')
   const [notices, setNotices] = useState<Notice[]>([])
   const [modality, setModality] = useState('')
   const [documentFilter, setDocumentFilter] = useState('')
@@ -145,8 +146,8 @@ function App() {
     <aside className="sidebar">
       <a className="brand" href="/" aria-label="ПСБ Радар"><span className="brand-icon">◔</span><span>ПСБ <strong>Радар</strong></span></a>
       <div className="workspace-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-      <nav aria-label="Основная навигация">
-        <button className={view === 'events' ? 'nav-item active' : 'nav-item'} onClick={() => setView('events')}><span>◎</span> События компаний <small>{system?.stats.events ?? '—'}</small></button>
+      <nav aria-label="Основная навигация"><button className={view === 'radar' ? 'nav-item active' : 'nav-item'} onClick={() => setView('radar')}>Радар событий</button>
+        <button className={view === 'events' ? 'nav-item active' : 'nav-item'} onClick={() => setView('events')}><span>◎</span> Ответы модели <small>{system?.stats.events ?? '—'}</small></button>
         <button className={view === 'documents' ? 'nav-item active' : 'nav-item'} onClick={() => setView('documents')}><span>▤</span> Документы <small>{system?.stats.documents ?? '—'}</small></button>
         <button className={view === 'notifications' ? 'nav-item active' : 'nav-item'} onClick={() => setView('notifications')}><span>◉</span> Уведомления <small>{system?.stats.unread_notifications ?? 0}</small></button>
       </nav>
@@ -154,14 +155,14 @@ function App() {
       <div className="model-status"><i className={system?.llm.available ? 'online' : ''}/><div><b>{system?.llm.model ?? 'Модель'}</b><small>{system?.llm.available ? 'Модель доступна' : 'Модель недоступна'}</small></div></div>
     </aside>
     <main>
-      <header className="topbar"><span>Мониторинг бизнеса <span className="muted">/ {view === 'events' ? 'События' : view === 'notifications' ? 'Уведомления' : 'Документы'}</span></span><span className="local-label">Локальный прототип</span></header>
+      <header className="topbar"><span>Мониторинг бизнеса <span className="muted">/ {view === 'radar' ? 'Радар' : view === 'events' ? 'События' : view === 'notifications' ? 'Уведомления' : 'Документы'}</span></span><span className="local-label">Локальный прототип</span></header>
       <div className="content">
-        <div className="page-heading"><div><div className="eyebrow">ПСБ РАДАР</div><h1>{view === 'events' ? 'События компаний' : view === 'notifications' ? 'Уведомления об обработке' : 'Документы и обработка'}</h1><p>{view === 'events' ? 'Факты из документов, которые можно проверить по первоисточнику.' : view === 'notifications' ? 'Результаты обработки документов и статусы доставки тестовому получателю.' : 'Загружайте материалы и следите за извлечением событий.'}</p></div><button className="primary" onClick={() => { setMessage(''); setUploadOpen(true) }}>＋ Загрузить документ</button></div>
+        <div className="page-heading"><div><div className="eyebrow">ПСБ РАДАР</div><h1>{view === 'radar' ? 'Радар событий' : view === 'events' ? 'События компаний' : view === 'notifications' ? 'Уведомления об обработке' : 'Документы и обработка'}</h1><p>{view === 'radar' ? 'Автоматический сбор, проверка компании и доказательства события.' : view === 'events' ? 'Факты из документов, которые можно проверить по первоисточнику.' : view === 'notifications' ? 'Результаты обработки документов и статусы доставки тестовому получателю.' : 'Загружайте материалы и следите за извлечением событий.'}</p></div><button className="primary" onClick={() => { setMessage(''); setUploadOpen(true) }}>＋ Загрузить документ</button></div>
         {error && <div className="notice error" role="alert">{error}. Проверьте запуск API и PostgreSQL. <button onClick={() => void refresh()}>Повторить</button></div>}
         {message && !uploadOpen && <div className="notice" role="status">{message}</div>}
         <section className="stats" aria-label="Показатели обработки"><div><span>Документов загружено</span><strong>{system?.stats.documents ?? '—'}</strong><small>В локальном хранилище</small></div><div><span>Событий извлечено</span><strong>{system?.stats.events ?? '—'}</strong><small>Кандидаты с цитатами</small></div><div><span>В обработке и очереди</span><strong>{system?.stats.queued ?? '—'}</strong><small>Один запрос к модели за раз</small></div></section>
         <div className="notice subtle"><span>ⓘ</span> {system?.registry ? `Реестр МСП: ${system.registry.companies} компаний, ${system.registry.scope === 'sample' ? 'ограниченная выборка' : 'полный срез'} на ${system.registry.as_of}. Совпадение в реестре не подтверждает событие. Продуктовые правила ещё не подключены.` : 'Реестр МСП ещё не загружен. События требуют проверки; продуктовые рекомендации ещё не формируются.'}</div>
-        {view === 'events' ? <section className="panel">
+        {view === 'radar' ? <Radar/> : view === 'events' ? <section className="panel">
           <div className="panel-toolbar"><h2>Лента событий <span className="count">{total}</span></h2>{documentFilter && <button className="secondary" onClick={() => { setDocumentFilter(''); setPage(0) }}>Все документы</button>}<div className="filters"><select aria-label="Факт или план" value={modality} onChange={e => { setModality(e.target.value); setPage(0) }}><option value="">Факты и планы</option><option value="fact">Факты в документе</option><option value="plan">Планы</option><option value="hypothesis">Предположения</option></select><input aria-label="Фильтр по ИНН" placeholder="ИНН компании" value={innFilter} maxLength={12} onChange={e => { setInnFilter(e.target.value.replace(/\D/g, '')); setPage(0) }}/><select aria-label="Тип события" value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}><option value="">Все типы событий</option>{Object.entries(types).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div></div>
           {loading ? <div className="empty">Загружаем события…</div> : events.length === 0 ? <div className="empty"><div className="empty-icon">◎</div><h3>{filter || innFilter || documentFilter ? 'По этим фильтрам событий нет' : 'Здесь появятся события компаний'}</h3><p>Загрузите договор, публикацию или сведения о компании.<br/>Модель извлечёт факты и сохранит подтверждающие фрагменты.</p><button className="secondary" onClick={() => setUploadOpen(true)}>Загрузить первый документ</button></div> : <div className="event-list">{events.map(event => <button className="event-row" key={event.id} onClick={() => setSelected(event)}><div className={'event-symbol ' + (['tax_debt', 'court_claim'].includes(event.event_type) ? 'risk' : '')}>{['tax_debt', 'court_claim'].includes(event.event_type) ? '!' : '◎'}</div><div className="event-main"><span className="type-label">{types[event.event_type]}</span><h3>{event.company_name}</h3><p>{event.inn ? `ИНН ${event.inn}` : 'ИНН не определён'} <span>·</span> {roles[String(event.facts.subject_role)] ?? 'Компания'}</p></div><div className="event-meta"><span className="badge">На проверке</span><small>{event.modality === 'plan' ? 'План' : event.modality === 'hypothesis' ? 'Предположение' : 'Факт в документе'} · {time(event.observed_at)}</small><small>{event.evidence.length} подтверждающих фрагментов</small></div></button>)}</div>}
           {total > 30 && <div className="pagination"><button disabled={page === 0} onClick={() => setPage(page - 1)}>Назад</button><span>Страница {page + 1} из {Math.ceil(total / 30)}</span><button disabled={(page + 1) * 30 >= total} onClick={() => setPage(page + 1)}>Далее</button></div>}

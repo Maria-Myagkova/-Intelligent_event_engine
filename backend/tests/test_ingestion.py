@@ -132,6 +132,24 @@ def test_worker_pauses_queue_after_rate_limit_and_resumes(postgres, monkeypatch)
         assert row.status == 'done' and row.retry_at is None and row.attempts == 2
 
 
+def test_temporary_provider_outage_stays_retryable_after_five_attempts(postgres, monkeypatch):
+    now = datetime(2026, 12, 5, 8, tzinfo=timezone.utc)
+    monkeypatch.setattr(worker, 'utcnow', lambda: now)
+    with Session(postgres) as db, db.begin():
+        db.add(Document(title='Retry outage', text='Текст для проверки длительного сбоя сервиса',
+                        content_hash='f' * 64, attempts=4))
+    def unavailable(*args, **kwargs):
+        request = httpx.Request('POST', 'https://example.org/chat/completions')
+        response = httpx.Response(504, request=request)
+        raise httpx.HTTPStatusError('Gateway timeout', request=request, response=response)
+    monkeypatch.setattr(worker, 'extract', unavailable)
+    assert worker.process_one()
+    with Session(postgres) as db:
+        doc = db.scalar(select(Document))
+        assert doc.status == 'queued' and doc.attempts == 5
+        assert doc.retry_at >= now + timedelta(minutes=30)
+
+
 def archive(xml):
     memory = io.BytesIO()
     with ZipFile(memory, 'w') as bundle:

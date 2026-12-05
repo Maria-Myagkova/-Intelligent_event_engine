@@ -14,6 +14,10 @@ from ..db import engine
 from ..documents import MAX_BYTES, normalize, parse_file
 from ..models import SourceRecord, SourceState, utcnow
 from .corpmsp import CORP_MSP, load_corp_msp
+from .enrichment import assess_events
+from .identity import SME_SEARCH
+from .rbc import RBC_RSS, load_rbc
+from .income import INCOME, load_income
 from .feeds import (
     ERVK, EIS_API, RIA_RSS, VACANCIES_API, Notice, load_contracts, load_ria, load_vacancies, manual_notice, web_url,
 )
@@ -30,6 +34,9 @@ SOURCES = {
     'ria': (1800, RIA_RSS),
     'corp_msp': (1800, CORP_MSP),
     'ervk': (0, ERVK),
+    'entity_enrichment': (180, SME_SEARCH),
+    'rbc': (1800, RBC_RSS),
+    'fns_income': (86400, FNS + INCOME + '/'),
 }
 
 
@@ -49,6 +56,12 @@ def collect(db, client, source, state, now):
         return load_ria(db, client, settings, checkpoint, initial)
     if source == 'corp_msp':
         return load_corp_msp(db, client, settings, checkpoint, initial, now)
+    if source == 'entity_enrichment':
+        return assess_events(db, client, settings, now)
+    if source == 'rbc':
+        return load_rbc(db, client, settings, checkpoint, initial, now)
+    if source == 'fns_income':
+        return load_income(db, client, settings, checkpoint, initial, now)
     raise ValueError(f'Source {source} requires a manual import')
 
 

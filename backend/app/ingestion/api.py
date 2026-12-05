@@ -19,6 +19,9 @@ LABELS = {
     'eis': 'ЕИС через СпросРадар', 'trudvsem': 'Работа России',
     'ria': 'РИА Новости', 'ervk': 'Реестр уведомлений ЕРВК',
     'corp_msp': 'Пресс-релизы Корпорации МСП',
+    'entity_enrichment': 'Сверка юрлиц и реестра МСП',
+    'rbc': 'РБК — полные тексты RSS',
+    'fns_income': 'Доходы и расходы ФНС',
 }
 
 
@@ -39,7 +42,7 @@ def source_status(db: Session = Depends(get_db)):
             status = 'manual'
         elif not state or not state.last_success_at:
             status = 'pending'
-        elif (coverage.get('failed_articles') or coverage.get('invalid_cards') or coverage.get('invalid_notices')
+        elif (coverage.get('failed_articles') or coverage.get('invalid_items') or coverage.get('invalid_cards') or coverage.get('invalid_notices')
               or coverage.get('truncated') or coverage.get('pages_complete') is False
               or coverage.get('contract_details_available') is False
               or coverage.get('source_updates_delayed') is True
@@ -59,6 +62,18 @@ def source_status(db: Session = Depends(get_db)):
             'next_run_at': state.next_run_at if state else None,
             'error': state.error if state else None,
         })
+    enrichment_enabled = 'entity_enrichment' in {source.strip() for source in settings.source_enabled.split(',')}
+    for source, label, url in (
+        ('egrul', 'ЕГРЮЛ/ЕГРИП — проверка реквизитов по запросу', 'https://egrul.nalog.ru/'),
+        ('sme_lookup', 'Публичная сверка статуса МСП по ИНН', 'https://rmsp.nalog.ru/search.html'),
+        ('company_requisites', 'Реквизиты с настроенных официальных сайтов', None),
+    ):
+        last = db.scalar(select(func.max(SourceRecord.observed_at)).where(SourceRecord.source_id == source))
+        result.append({'id': source, 'description': label, 'url': url,
+            'status': 'available' if last else 'on_demand', 'automatic': True,
+            'mode': 'on_demand', 'poll_interval_seconds': None, 'scheduler_enabled': enrichment_enabled,
+            'records_count': counts.get(source, (0, 0))[0], 'llm_documents_count': 0,
+            'last_success_at': last, 'last_attempt_at': None, 'next_run_at': None, 'error': None, 'coverage': {}})
     return result
 
 

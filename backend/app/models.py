@@ -60,6 +60,16 @@ class Feedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class RadarAssessment(Base):
+    __tablename__ = 'radar_assessments'
+    event_id: Mapped[str] = mapped_column(ForeignKey('event_candidates.id', ondelete='CASCADE'), primary_key=True)
+    lane: Mapped[str] = mapped_column(String(12), index=True)
+    inn: Mapped[str | None] = mapped_column(String(12), index=True)
+    identity: Mapped[dict] = mapped_column(JSON)
+    issues: Mapped[list] = mapped_column(JSON)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Notification(Base):
     __tablename__ = 'notifications'
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)

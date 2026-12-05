@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 EventType = Literal['contract_signed', 'business_expansion', 'tax_debt', 'court_claim',
                     'foreign_trade', 'company_registered', 'support_program', 'hiring_growth',
                     'tender_awarded', 'contract_cancelled', 'sales_channel', 'capital_change',
-                    'enforcement', 'insolvency', 'funding_raised']
+                    'enforcement', 'insolvency', 'funding_raised', 'grant_awarded', 'business_closure',
+                    'other_business_event', 'industry_change']
 
 
 class StrictModel(BaseModel):
@@ -32,7 +33,7 @@ class EventDetail(TextFact):
     kind: Literal['address', 'region', 'industry', 'okved', 'country', 'counterparty', 'parent_company',
                   'project', 'program_name', 'eligibility', 'application_period', 'payment_terms',
                   'case_number', 'hiring_change', 'capital_change', 'trade_direction', 'amount_basis',
-                  'event_time_reference']
+                  'event_time_reference', 'object_count', 'grant_terms']
 
 
 class Candidate(StrictModel):

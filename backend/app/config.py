@@ -37,7 +37,8 @@ class Settings(BaseSettings):
     source_ria_article_text: bool = False
     source_ria_article_limit: int = Field(default=8, ge=1, le=50)
     source_corp_msp_article_limit: int = Field(default=12, ge=1, le=30)
-    source_enabled: str = 'sme_registry,fns_debt,eis,trudvsem,ria,corp_msp'
+    source_company_sites: str = 'https://dragon-fly.su/contacts/'
+    source_enabled: str = 'sme_registry,fns_debt,fns_income,eis,trudvsem,ria,corp_msp,rbc,entity_enrichment'
 
     @model_validator(mode='after')
     def bounds(self):
@@ -54,7 +55,7 @@ class Settings(BaseSettings):
         if self.notification_webhook_url and not self.notification_webhook_secret.get_secret_value():
             raise ValueError('Webhook delivery requires NOTIFICATION_WEBHOOK_SECRET')
         sources = {s.strip() for s in self.source_enabled.split(',') if s.strip()}
-        if sources - {'sme_registry', 'fns_debt', 'eis', 'trudvsem', 'ria', 'corp_msp'}:
+        if sources - {'sme_registry', 'fns_debt', 'fns_income', 'eis', 'trudvsem', 'ria', 'corp_msp', 'rbc', 'entity_enrichment'}:
             raise ValueError('Unknown source in SOURCE_ENABLED')
         return self
 

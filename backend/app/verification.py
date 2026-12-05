@@ -91,6 +91,10 @@ def verify(candidate: Candidate, text: str, offset: int = 0):
         return None
 
     anchor('event_type', candidate.event_quote)
+    if candidate.event_type == 'funding_raised' and candidate.modality == 'fact':
+        if not re.search(r'привл[её][кч]|получи|выдел[еи]|предостав|одобр|откры[лт]\w*\s+кредит',
+                         candidate.event_quote, re.I):
+            errors.append('event_type: цитата не подтверждает получение или одобрение финансирования')
     if GENERIC_SUBJECT.fullmatch(candidate.subject.value.strip(' «»"')):
         errors.append('subject: нужно конкретное название субъекта из текста')
     if candidate.event_type == 'contract_signed' and candidate.modality == 'fact':

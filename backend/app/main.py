@@ -13,6 +13,7 @@ from .schemas import DocumentInput, FeedbackInput
 from .llm import model_status
 from .ingestion.api import router as ingestion_router
 from .ingestion.repository import current_registry, resolution
+from .radar_api import router as radar_router
 from .notifications import signature
 import time
 import hmac
@@ -25,6 +26,7 @@ from uuid import uuid4
 
 app = FastAPI(title='ПСБ Радар — модуль извлечения', version='0.1.0')
 app.include_router(ingestion_router)
+app.include_router(radar_router)
 app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
                    allow_methods=['GET', 'POST'], allow_headers=['Content-Type'])
 

@@ -57,7 +57,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://radar:radar@db:5432/radar
       SOURCE_DATA_DIR: /app/data/sources
-      SOURCE_ENABLED: ${SOURCE_ENABLED-sme_registry,fns_debt,eis,trudvsem,ria,corp_msp}
+      SOURCE_ENABLED: ${SOURCE_ENABLED-sme_registry,fns_debt,fns_income,eis,trudvsem,ria,corp_msp,rbc,entity_enrichment}
+      SOURCE_COMPANY_SITES: ${SOURCE_COMPANY_SITES-https://dragon-fly.su/contacts/}
       SOURCE_REGISTRY_MAX_FILES: ${SOURCE_REGISTRY_MAX_FILES:-0}
       SOURCE_EIS_REGION: ${SOURCE_EIS_REGION:-67}
       SOURCE_EIS_QUERY: ${SOURCE_EIS_QUERY:-}

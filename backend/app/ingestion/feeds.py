@@ -146,12 +146,19 @@ def procurement_notice(tender, fetch_url):
              'document_links': links, 'contract_details_available': False,
              'attribution': tender.get('attribution'), 'native_version': tender.get('source_version'),
              'source_published_at': published.isoformat() if published else None}
+    for key in ('application_deadline', 'delivery_term', 'delivery_places', 'purchase_objects',
+                'application_guarantee', 'contract_guarantee', 'participant_requirements',
+                'placing_way', 'package_complete'):
+        facts[key] = tender.get(key)
     return Incoming(external_id='notice:' + purchase, kind='procurement_notice', title=title,
         text=f'Извещение о закупке {purchase}. {title}. Заказчик: {tender.get("customer_name") or "не указан"}. '
              'Сведения о подписанном контракте и поставщике в ответе API отсутствуют.',
         source_url=url, fetch_url=fetch_url, mime_type='application/json', facts=facts, published_at=published,
         raw={k: tender.get(k) for k in ['purchase_number', 'source_version', 'source_published_at',
-            'title', 'customer_inn', 'customer_name', 'price', 'currency', 'links', 'attribution']})
+            'title', 'customer_inn', 'customer_name', 'price', 'currency', 'links', 'attribution',
+            'application_deadline', 'delivery_term', 'delivery_places', 'purchase_objects',
+            'application_guarantee', 'contract_guarantee', 'participant_requirements',
+            'placing_way', 'package_complete']})
 
 
 def load_contracts(db, client, settings, checkpoint, initial_snapshot, now):
