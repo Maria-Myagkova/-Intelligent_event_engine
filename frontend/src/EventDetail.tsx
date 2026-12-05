@@ -300,8 +300,6 @@ function EventDetailBody({ id, work, onWorkChange, today, mode }: {
           {active ? 'Вернуть в новые' : 'Взять в работу'}
         </button>}
         {!completed && <CompletionForm event={event} title={title} onComplete={onWorkChange} />}
-        {mode !== 'sample' && (event.inn || event.synthetic_company_id) && <a className="rm-secondary rm-scoring-link"
-          href={radarLink('scoring', event.synthetic_company_id ?? event.inn ?? undefined, mode)}>Скоринг компании</a>}
         <ShareDialog event={event} action={action} mode={mode} />
       </div>
     </section>

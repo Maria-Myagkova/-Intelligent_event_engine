@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { Catalog, Events, History } from './Radar'
 import { EventDetail } from './EventDetail'
 import { Activity } from './Activity'
-import { Scoring } from './Scoring'
 import { api } from './api'
 import { dayKey, radarLink } from './radarData'
 import type { DataMode } from './radarData'
@@ -16,14 +15,13 @@ const navigation = {
   events: { label: 'Лента событий', icon: 'events' },
   history: { label: 'История', icon: 'history' },
   catalog: { label: 'Каталог триггеров', icon: 'catalog' },
-  scoring: { label: 'Скоринг', icon: 'scoring' },
 }
 type Section = keyof typeof navigation
 type Route = { section: Section; id?: string; mode: DataMode }
 function readRoute(hash = window.location.hash): Route {
   const [fragment, search] = hash.slice(1).split('?')
   const [path, encodedId] = fragment.split('/')
-  const section = path === 'catalog' || path === 'history' || path === 'scoring' ? path : 'events'
+  const section = path === 'catalog' || path === 'history' ? path : 'events'
   const query = new URLSearchParams(window.location.search)
   const requestedMode = new URLSearchParams(search).get('mode') ?? query.get('mode')
   const mode = requestedMode === 'synthetic' || requestedMode === 'sample' || requestedMode === 'real'
@@ -136,9 +134,6 @@ function App() {
         window.history.replaceState(window.history.state, '', radarLink('catalog', id, route.mode))
         setRoute({ section: 'catalog', id, mode: route.mode })
       }} />}
-      {route.section === 'scoring' && <Scoring key={route.id}
-        requestedInn={route.id?.startsWith('SYN-PSB-') ? undefined : route.id}
-        requestedCompanyId={route.id?.startsWith('SYN-PSB-') ? route.id : undefined} />}
     </main>
   </div>
 }
