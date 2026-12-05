@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { sourceUrl } from './api'
 import { Badge } from './Radar'
 import { actionFor, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
-import type { DataMode, EventCard, ManagerAction, Proof } from './radarData'
+import type { EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
@@ -41,16 +41,15 @@ function SourceFacts({ facts }: { facts: EventCard['display_facts'] }) {
   </details>
 }
 
-function ShareDialog({ event, action, mode }: {
+function ShareDialog({ event, action }: {
   event: EventCard
   action: ManagerAction | null
-  mode: DataMode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const summaryField = useRef<HTMLTextAreaElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
-  const link = new URL(radarLink('events', event.id, mode), window.location.href).href
+  const link = new URL(radarLink('events', event.id), window.location.href).href
   const note = [
     `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
     eventName(event),
@@ -226,12 +225,10 @@ function WorkOutcome({ work, onReopen }: { work: CompletedWork; onReopen: () => 
   </section>
 }
 
-function EventDetailBody({ id, work, onWorkChange, today, mode }: {
+function EventDetailBody({ id, work, onWorkChange }: {
   id: string
   work?: EventWork
   onWorkChange: (value: EventWork | null) => void
-  today: string
-  mode: DataMode
 }) {
   const [event, setEvent] = useState<EventCard | null>(null)
   const [error, setError] = useState('')
@@ -241,13 +238,13 @@ function EventDetailBody({ id, work, onWorkChange, today, mode }: {
   useEffect(() => {
     const request = new AbortController()
     setError('')
-    void loadEvent(id, request.signal, mode).then(result => {
+    void loadEvent(id, request.signal).then(result => {
       if (!request.signal.aborted) setEvent(result)
     }).catch(error => {
       if (!request.signal.aborted) setError(error instanceof Error ? error.message : 'Не удалось открыть карточку')
     })
     return () => request.abort()
-  }, [id, attempt, mode])
+  }, [id, attempt])
 
   if (!event) return <section className="rm-case">
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
@@ -258,7 +255,7 @@ function EventDetailBody({ id, work, onWorkChange, today, mode }: {
     </div>
   </section>
 
-  const action = actionFor(event, today)
+  const action = actionFor(event)
   const title = eventName(event)
   const holder = event.inn && event.subject === `ИНН ${event.inn}`
     ? event.subject : [event.subject, event.inn && `ИНН ${event.inn}`].filter(Boolean).join(' · ')
@@ -300,7 +297,7 @@ function EventDetailBody({ id, work, onWorkChange, today, mode }: {
           {active ? 'Вернуть в новые' : 'Взять в работу'}
         </button>}
         {!completed && <CompletionForm event={event} title={title} onComplete={onWorkChange} />}
-        <ShareDialog event={event} action={action} mode={mode} />
+        <ShareDialog event={event} action={action} />
       </div>
     </section>
     <Sources event={event} action={action} />

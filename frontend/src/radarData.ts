@@ -1,9 +1,7 @@
+import { marketPublications } from './marketPublications'
 import { api } from './api'
-import { sampleEvents } from './sampleData'
-import { triggerCatalog } from './triggerCatalog'
 
 export type Lane = 'ready' | 'review' | 'market'
-export type DataMode = 'real' | 'synthetic' | 'mixed' | 'sample'
 export type Proof = {
   quote: string
   url?: string | null
@@ -23,7 +21,6 @@ export type EventCard = {
   lane: Lane
   action?: ManagerAction | null
   initial_sample?: boolean
-  synthetic_company_id?: string
   trigger_id?: string | null
   event_type: string
   subject: string
@@ -162,46 +159,22 @@ function windowedStream(window: EventWindow, load: (offset: number, signal: Abor
   }
 }
 
-export function radarLink(section: string, id?: string, mode: DataMode = 'mixed') {
-  return `#${section}${id ? '/' + encodeURIComponent(id) : ''}${mode === 'mixed' ? '' : '?mode=' + mode}`
+export function radarLink(section: string, id?: string) {
+  return `#${section}${id ? '/' + encodeURIComponent(id) : ''}`
 }
 
-export function radarStream(lane: Lane | null, window: EventWindow, signals = false, mode: DataMode = 'mixed', query = ''): Stream {
-  async function load(offset: number, signal: AbortSignal) {
-    if (mode === 'sample') {
-      const term = query.toLocaleLowerCase('ru')
-      const items = sampleEvents(dayKey()).filter(event => (!lane || event.lane === lane)
-        && (!signals || actionFor(event)) && (event.subject.toLocaleLowerCase('ru').includes(term) || event.inn?.includes(term)))
-      return { items: items.slice(offset, offset + pageSize), total: items.length }
-    }
+export function radarStream(window: EventWindow, signals = false): Stream {
+  return windowedStream(window, (offset, signal) => {
     const params = new URLSearchParams({ offset: String(offset), limit: String(pageSize) })
-    if (lane) params.set('lane', lane)
     if (signals) params.set('signals', 'true')
-    if (mode !== 'real') {
-      params.set('mode', mode)
-      if (window.since) params.set('since', window.since)
-      if (window.until) params.set('until', window.until)
-      if (query) params.set('query', query)
-    }
     return api<ApiPage<EventCard>>(`/api/v1/radar/events?${params}`, { signal })
-  }
-  if (mode === 'real' || mode === 'sample') return windowedStream(window, load)
-  return async (offset, signal) => {
-    const { items, total } = await load(offset, signal)
-    return { items, total, next: offset + pageSize < total ? offset + pageSize : null }
-  }
+  })
 }
 
-export async function loadEvent(id: string, signal: AbortSignal, mode: DataMode): Promise<EventCard> {
-  if (id.startsWith('sample:')) {
-    const event = sampleEvents(dayKey()).find(event => event.id === id)
-    if (!event) throw new Error('Событие не найдено')
-    return event
-  }
-  const lookupMode = id.startsWith('synthetic:') ? mode === 'synthetic' ? mode : 'mixed'
-    : mode === 'synthetic' || mode === 'sample' ? 'real' : mode
-  const params = lookupMode === 'real' ? '' : `?mode=${lookupMode}`
-  return api<EventCard>(`/api/v1/radar/events/${encodeURIComponent(id)}${params}`, { signal })
+export function loadEvent(id: string, signal: AbortSignal): Promise<EventCard> {
+  const publication = marketPublications.find(event => event.id === id)
+  return publication ? Promise.resolve(publication)
+    : api<EventCard>(`/api/v1/radar/events/${encodeURIComponent(id)}`, { signal })
 }
 
 export type Recommendation = { id: string; name: string; url: string; priority: number; reason: string; check: string }
@@ -211,61 +184,4 @@ export type ManagerAction = {
   next: string; why: string; products: Recommendation[]
 }
 
-const verifiedWinner = /(протокол.{0,160}победител|победител.{0,160}протокол)/iu
-const disputedWinner = /не\s+(?:признан\S*|определ[её]н\S*)|отмен\S*\s+(?:протокол|результат)|протокол\S*\s+отмен/iu
-const supplierBreach = /(?:в связи с|из-за|за)\s+(?:существенн\S*\s+)?нарушени\S*\s+(?:поставщиком|интегратором)\s+(?:срок|качеств|требован\S*\s+к\s+качеств)/iu
-const buyerTermination = /заказчик\S*\s+(?:принял\s+решение\s+о\s+|в\s+одностороннем\s+порядке\s+)?расторг|решени\S*\s+заказчик\S*\s+о\s+расторж|расторгнут\S*\s+по\s+решению\s+заказчика|по\s+решению\s+заказчика\s+контракт\s+(?:был\s+)?расторгнут/iu
-const tentativeDecision = /(?:не|планиру\S*|намерен\S*|проект\S*)\s+(?:решени\S*\s+)?(?:расторг|отказ)/iu
-const roboticsPurchase = /(?:закупк|поставк)\S*\s+[^.!?]{0,60}(?:промышленн\S*\s+робот|роботизированн\S*\s+ячейк)|28\.99\.39\.210/iu
-const pilotCodes = new Set(['26.51', '27.12', '27.90', '28.41', '28.49', '28.99', '33.12', '33.20', '62.01', '71.20', '72.19'])
-const robotics = /промышленн\S*\s+робототехник/iu
-const relatedIndustry = /приборостроени|промышленн\S*\s+автоматизац|автоматизаци\S*\s+производств|АСУ\s+ТП/iu
-const quoteText = (value: string) => value.replace(/\s+/g, ' ')
-const rulesById = new Map(triggerCatalog.map(rule => [rule.id, rule]))
-
-function pilotIndustry(event: EventCard): 'robotics' | 'related' | null {
-  const activityCode = event.identity.company?.okved_main?.trim().slice(0, 5)
-  if (!activityCode || !pilotCodes.has(activityCode)) return null
-
-  // The registry code narrows candidates; the source must also provide an industry fact.
-  const industries = event.display_facts.filter(fact => fact.label === 'Отрасль')
-  if (industries.some(fact => robotics.test(String(fact.value)))) return 'robotics'
-  if (industries.some(fact => relatedIndustry.test(String(fact.value)))) return 'related'
-  return null
-}
-
-export function actionFor(event: EventCard, today = dayKey()): ManagerAction | null {
-  if (!event.id.startsWith('sample:')) return event.action ?? null
-  if (event.lane !== 'ready' || event.modality !== 'fact' || event.identity.status !== 'verified'
-    || !event.inn || !/^(?:\d{10}|\d{12})$/.test(event.inn)) return null
-
-  const date = new Date(activityDate(event))
-  if (Number.isNaN(date.getTime()) || date.getTime() < Date.parse(periodStart(30, today)) || dayKey(date) > today) return null
-
-  const industry = pilotIndustry(event)
-  if (!industry) return null
-
-  const evidence = quoteText(event.description)
-  const winner = event.event_type === 'tender_awarded' && verifiedWinner.test(evidence)
-    && industry === 'robotics' && roboticsPurchase.test(evidence)
-    && new RegExp(`(?:^|\\D)${event.inn}(?:\\D|$)`).test(evidence) && !disputedWinner.test(evidence)
-  const termination = event.event_type === 'contract_cancelled' && buyerTermination.test(evidence)
-    && supplierBreach.test(evidence) && !tentativeDecision.test(evidence)
-  const rule = rulesById.get(winner ? 'T051' : termination ? 'T058' : '')
-  if (!rule) return null
-
-  // This is a suggested manager action, not a deadline set by the source.
-  const urgent = termination && dayKey(date) === today
-  return {
-    rule,
-    products: [],
-    kind: termination ? 'risk' as const : 'offer' as const,
-    urgency: urgent ? 'Проверить сегодня' : termination ? 'До следующего предложения' : 'При ближайшем контакте',
-    importance: termination ? 'Высокая' as const : 'Средняя' as const,
-    urgent,
-    next: termination ? 'Проверить, вступило ли решение в силу, и запросить пояснение у компании.'
-      : 'Уточнить статус подписания и потребность в финансировании исполнения заказа.',
-    why: termination ? 'Расторжение связано с нарушением сроков или требований к качеству со стороны поставщика.'
-      : 'В протоколе профильной закупки указан ИНН компании-победителя.',
-  }
-}
+export const actionFor = (event: EventCard) => event.action ?? null
