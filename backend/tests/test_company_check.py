@@ -18,7 +18,10 @@ def test_existing_company_card_exposes_independent_sources(tmp_path):
         assert card['inn'] == '5905062274'
         history = card['company_history']
         assert any(item['type'] == 'expansion' and item['source'] == 'ЦРБП' for item in history)
-        assert any(item['source'] == 'ФНС · Доходы и расходы' for item in history)
+        finance = next(item for item in history if item['source'] == 'ФНС · Доходы и расходы')
+        assert finance['description']
+        assert all(fact['value'].endswith('₽') for fact in finance['facts'])
+        assert {fact['label'] for fact in finance['facts']} == {'Доходы по записи', 'Расходы по записи'}
         assert all(item['id'] != key and not item['url'].endswith('.zip') for item in history)
         assert len(card['action']['products']) == 2
         history_by_inn = client.get('/api/v1/radar/companies/5036173648/history').json()['items']

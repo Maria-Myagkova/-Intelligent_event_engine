@@ -59,6 +59,7 @@ def timeline(history, current=None):
         {'id': item.key, 'title': item.title, 'type': item.kind,
          'stage': item.facts.get('claim_stage', item.stage), 'date': item.published, 'occurred': item.occurred,
          'source': item.source, 'url': source_links(item.url)['url'], 'role': item.facts.get('Роль'),
+         'description': item.description, 'facts': visible_facts(item.facts),
          'excerpt': item.evidence[0]['quote'] if item.facts.get('text_finding') else None}
         for item in distinct[:20]
     ]

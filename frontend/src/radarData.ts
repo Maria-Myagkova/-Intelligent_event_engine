@@ -61,7 +61,8 @@ export type EventCard = {
   evidence?: Proof[]
   company_check?: CompanyCheck
   company_history?: { id: string; title: string; type: string; stage: string; date: string;
-    occurred?: string | null; url: string; source: string; excerpt?: string | null; role?: string | null }[]
+    occurred?: string | null; url: string; source: string; excerpt?: string | null; role?: string | null;
+    description?: string; facts?: Fact[] }[]
   context?: { title: string; date: string | null; value?: string; currency?: string; url: string }[]
 }
 export const laneLabels: Record<Lane, string> = {
