@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { sourceUrl } from './api'
+import { api, sourceUrl } from './api'
 import { Badge } from './Radar'
 import { actionFor, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
@@ -20,25 +20,31 @@ function ProofItem({ proof, sourcePage }: { proof: Proof; sourcePage?: string | 
   </div>
 }
 
-function SourceFacts({ facts }: { facts: EventCard['display_facts'] }) {
-  const identifier = /^(?:номер|код|идентификатор|инн|огрн|оквэд|дата|период)(?:\s|$)/iu
-  const quantity = /^[+−-]?\d+(?:\s\d{3})*(?:[.,]\d+)?(?:\s*(?:₽|%|руб\.?|RUB|USD|EUR|[$€]|дн\.?|день|дня|дней))?$/iu
-  const tiles = facts.map(({ label, value }) => ({
-    label,
-    value,
-    metric: !identifier.test(label.trim()) && (typeof value === 'number' || quantity.test(value.trim())),
-  })).sort((a, b) => Number(b.metric) - Number(a.metric))
+type Fact = EventCard['display_facts'][number]
 
+function isMetric({ label, value }: Fact) {
+  const identifier = /(?:^|\s)(?:номер|код|идентификатор|инн|огрн|оквэд|дата|период)(?:\s|$)/iu
+  const quantity = /^[+−-]?\d+(?:\s\d{3})*(?:[.,]\d+)?(?:\s*(?:₽|%|руб\.?|RUB|USD|EUR|[$€]|дн\.?|день|дня|дней))?$/iu
+  return !identifier.test(label.trim()) && (typeof value === 'number' || quantity.test(value.trim()))
+}
+
+function FactTiles({ tiles, className = '' }: { tiles: (Fact & { metric: boolean })[]; className?: string }) {
+  return <dl className={`rm-source-facts ${className}`}>
+    {tiles.map(({ label, value, metric }) => (
+      <div className="rm-fact" data-metric={metric} key={label}>
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    ))}
+  </dl>
+}
+
+function SourceFacts({ facts }: { facts: Fact[] }) {
+  const tiles = facts.map(fact => ({ ...fact, metric: isMetric(fact) }))
+    .sort((a, b) => Number(b.metric) - Number(a.metric))
   return <details open={facts.length <= 4}>
     <summary>Сведения из источника</summary>
-    <dl className="rm-source-facts">
-      {tiles.map(({ label, value, metric }, index) => (
-        <div className="rm-fact" data-metric={metric} key={index}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <FactTiles tiles={tiles} />
   </details>
 }
 
@@ -92,7 +98,7 @@ function ShareDialog({ event, action }: {
   </>
 }
 
-function Sources({ event, action }: { event: EventCard; action: ManagerAction | null }) {
+function Sources({ event, action, refresh }: { event: EventCard; action: ManagerAction | null; refresh: () => void }) {
   const source = event.source
   const extraProofs = event.evidence?.filter(proof => proof.locator || proof.quote.trim() !== event.description.trim()) ?? []
   const extraRelease = source.release_url && !extraProofs.some(proof => proof.release_url === source.release_url)
@@ -144,7 +150,121 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
         <SourceLink url={item.url} />
       </div>)}
     </details>}
+    <CompanyHistory event={event} refresh={refresh} />
   </section>
+}
+
+type HistoryItem = NonNullable<EventCard['company_history']>[number]
+const historyMetricOrder = ['Сумма на дату среза', 'Изменение', 'Доходы по записи', 'Расходы по записи',
+  'Численность по записи', 'Размер по записи', 'Цена контракта', 'Начальная цена', 'Сумма штрафа по записи']
+const historySummary: Record<string, string> = {
+  tax_debt: 'Задолженность по данным ФНС на дату среза.',
+  tax_debt_change: 'ФНС опубликовала увеличение суммы между двумя срезами.',
+  tax_debt_decreased: 'ФНС опубликовала уменьшение суммы между двумя срезами.',
+  tax_debt_appeared: 'В предыдущем выпуске ФНС запись по этому ИНН отсутствовала.',
+  financial_snapshot: 'Годовые данные ФНС. Доходы по записи могут отличаться от выручки.',
+  headcount_snapshot: 'Среднесписочная численность работников за отчётный период.',
+}
+const historyNumber = new Intl.NumberFormat('ru-RU')
+
+function HistoryEntries({ rows }: { rows: HistoryItem[] }) {
+  return <ul className="rm-company-history-items">{rows.map(item => {
+    const facts = item.facts ?? []
+    const preferred = historyMetricOrder.flatMap(label => facts.filter(fact => fact.label === label && isMetric(fact)))
+    const numeric = (preferred.length ? preferred : facts.filter(isMetric)).slice(0, 2)
+    const tiles = numeric.map(fact => ({
+      ...fact,
+      value: typeof fact.value === 'number'
+        ? historyNumber.format(fact.value) + (fact.label === 'Численность по записи' ? ' чел.' : '')
+        : fact.value,
+      metric: true,
+    }))
+    const previous = facts.find(fact => fact.label === 'Предыдущий срез')
+    const snapshot = item.type.startsWith('tax_debt') || item.type.endsWith('_snapshot')
+    const occurrenceLabel = snapshot ? 'Данные на' : 'Дата события'
+    if (tiles.length < 2 && previous) {
+      tiles.push({ label: previous.label, value: formatDay(String(previous.value)), metric: false })
+    } else if (tiles.length < 2 && item.occurred && item.occurred !== item.date) {
+      tiles.push({ label: occurrenceLabel, value: formatDay(item.occurred), metric: false })
+    }
+    const description = item.excerpt || historySummary[item.type] || item.description || ''
+    const summary = description.length > 210 ? `${description.slice(0, 208).replace(/\s+\S*$/, '')}…` : description
+    return <li key={item.id}>
+      <h3>{item.title}</h3>
+      {tiles.length > 0 && <FactTiles tiles={tiles} className="rm-history-metrics" />}
+      {summary && summary !== item.title && <p className="rm-history-summary">{summary}</p>}
+      <div className="rm-history-footer">
+        <p className="rm-meta">{item.source} · <time dateTime={item.date}>{formatDay(item.date)}</time>
+          {item.stage === 'plan' ? ' · План' : item.stage === 'review' ? ' · Требует проверки' : ''}
+          {item.role && ` · ${item.role}`}
+          {item.occurred && item.occurred !== item.date && !tiles.some(tile => tile.label === occurrenceLabel)
+            && ` · ${occurrenceLabel} ${formatDay(item.occurred)}`}
+        </p>
+        <SourceLink url={item.url} />
+      </div>
+    </li>
+  })}</ul>
+}
+
+function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => void }) {
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const check = event.company_check
+  const history = event.company_history ?? []
+  const status = check?.status ?? 'idle'
+  const checking = status === 'queued' || status === 'running'
+  const messages = {
+    idle: 'Показаны сведения, уже собранные Радаром.',
+    queued: 'Проверка источников в очереди.',
+    running: 'Проверяем источники компании…',
+    ready: 'Источники проверены.',
+    partial: 'Проверка завершена с частичным охватом.',
+    error: 'Проверку завершить не удалось.',
+  }
+  const model = check?.report?.model
+  const modelMessage = model === 'used' ? `DeepSeek добавил записей: ${check?.report?.findings ?? 0}.`
+    : model === 'limited' ? 'DeepSeek временно ограничил запросы.'
+    : model === 'unavailable' ? 'DeepSeek временно недоступен.'
+    : model === 'disabled' ? 'DeepSeek не настроен.' : ''
+
+  async function requestCheck() {
+    setSending(true)
+    setError('')
+    try {
+      await api(`/api/v1/radar/company-checks/${encodeURIComponent(event.id)}`, { method: 'POST' })
+      refresh()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Не удалось запустить проверку')
+    } finally { setSending(false) }
+  }
+
+  return <details className="rm-company-history">
+    <summary>История компании</summary>
+    <div className="rm-history-content">
+      {(check?.enabled || check?.status && check.status !== 'idle') && <div className="rm-history-controls">
+        {check.enabled && <button type="button" className="rm-secondary" disabled={checking || sending}
+          onClick={() => void requestCheck()}>Проверить свежие данные</button>}
+        {check.status !== 'idle' && <p role="status" className="rm-meta">
+          {messages[status]} {check.checked_at && ` ${formatStamp(check.checked_at)}.`} {modelMessage}
+        </p>}
+      </div>}
+      {error && <p role="alert">{error}</p>}
+      {check?.report?.message && <p>{check.report.message}</p>}
+      {history.length > 0 ? <HistoryEntries rows={history.slice(0, 5)} /> : <p>{
+        !event.inn ? 'Чтобы показать историю, нужен подтверждённый ИНН компании.'
+          : event.company_history ? 'В базе пока нет других событий по этому ИНН за последний год.'
+            : 'История для этого ИНН пока недоступна.'
+      }</p>}
+      {history.length > 5 && <details><summary>Ещё события ({history.length - 5})</summary><HistoryEntries rows={history.slice(5)} /></details>}
+      {!!check?.report?.sources?.length && <details>
+        <summary>Результаты проверки источников</summary>
+        <ul>{check.report.sources.map((source, index) => <li key={`${source.name}:${index}`}>
+          {source.name} · {source.status === 'ok' ? `Найдено ${source.found}`
+            : source.status === 'limited' ? `Найдено ${source.found}, охват частичный` : 'Источник временно недоступен'}
+        </li>)}</ul>
+      </details>}
+    </div>
+  </details>
 }
 
 export function EventDetail({ onClose, ...detail }: Parameters<typeof EventDetailBody>[0] & { onClose: () => void }) {
@@ -254,6 +374,12 @@ function EventDetailBody({ id, work, onWorkChange }: {
     })
     return () => request.abort()
   }, [id, attempt])
+  const checkStatus = event?.company_check?.status
+  useEffect(() => {
+    if (checkStatus !== 'queued' && checkStatus !== 'running') return
+    const timer = window.setTimeout(() => setAttempt(value => value + 1), 2500)
+    return () => window.clearTimeout(timer)
+  }, [attempt, checkStatus])
 
   if (!event) return <section className="rm-case">
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
@@ -294,6 +420,8 @@ function EventDetailBody({ id, work, onWorkChange }: {
           ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация.'
             : 'Откройте источник и проверьте, достаточно ли данных для продуктового правила.'}</p>}
+      {action?.context_evidence && <SourceLink url={action.context_evidence.url}
+        label={`Подтверждение финансирования · ${action.context_evidence.source}`} />}
       {action?.products.length ? <ol className="rm-products">
         {action.products.map(product => <li key={product.id}>
           <strong>{product.name}</strong><p>{product.reason}</p>
@@ -309,6 +437,6 @@ function EventDetailBody({ id, work, onWorkChange }: {
         <ShareDialog event={event} action={action} />
       </div>
     </section>
-    <Sources event={event} action={action} />
+    <Sources event={event} action={action} refresh={() => setAttempt(value => value + 1)} />
   </section>
 }

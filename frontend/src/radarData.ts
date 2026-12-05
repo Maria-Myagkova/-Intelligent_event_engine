@@ -16,6 +16,17 @@ type Company = {
   okved_main?: string | null
   source?: { url: string; xml_file: string; record_id: string }
 }
+type CompanyCheck = {
+  enabled?: boolean
+  status: 'idle' | 'queued' | 'running' | 'ready' | 'partial' | 'error'
+  checked_at?: string | null
+  report?: {
+    sources?: { name: string; status: string; found: number }[]
+    model?: 'used' | 'disabled' | 'limited' | 'unavailable' | 'no_text'
+    findings?: number
+    message?: string
+  }
+}
 export type EventCard = {
   id: string
   title?: string
@@ -48,6 +59,10 @@ export type EventCard = {
     candidates?: { inn: string; name: string; region: string }[]
   }
   evidence?: Proof[]
+  company_check?: CompanyCheck
+  company_history?: { id: string; title: string; type: string; stage: string; date: string;
+    occurred?: string | null; url: string; source: string; excerpt?: string | null; role?: string | null;
+    description?: string; facts?: Fact[] }[]
   context?: { title: string; date: string | null; value?: string; currency?: string; url: string }[]
 }
 export const laneLabels: Record<Lane, string> = {
@@ -174,10 +189,19 @@ export function radarStream(window: EventWindow, signals = false): Stream {
   })
 }
 
-export function loadEvent(id: string, signal: AbortSignal): Promise<EventCard> {
+export async function loadEvent(id: string, signal: AbortSignal): Promise<EventCard> {
   const publication = marketPublications.find(event => event.id === id)
-  return publication ? Promise.resolve(publication)
-    : api<EventCard>(`/api/v1/radar/events/${encodeURIComponent(id)}`, { signal })
+  if (!publication) return api<EventCard>(`/api/v1/radar/events/${encodeURIComponent(id)}`, { signal })
+  if (!publication.inn) return publication
+  try {
+    const { items } = await api<{ items: NonNullable<EventCard['company_history']> }>(
+      `/api/v1/radar/companies/${encodeURIComponent(publication.inn)}/history`, { signal })
+    const source = publication.source.url?.replace(/\/$/, '')
+    return { ...publication, company_history: items.filter(item => item.url.replace(/\/$/, '') !== source) }
+  } catch (error) {
+    if (signal.aborted) throw error
+    return publication
+  }
 }
 
 export type Recommendation = { id: string; name: string; url: string; priority: number; reason: string; check: string }
@@ -185,6 +209,7 @@ export type ManagerAction = {
   rule: { id: string; name: string; product: string; checks: string }
   kind: 'risk' | 'offer'; importance: 'Высокая' | 'Средняя'; urgency: string; urgent: boolean
   next: string; why: string; products: Recommendation[]
+  context_evidence?: { url: string; source: string }
 }
 
 export const actionFor = (event: EventCard) => event.action ?? null

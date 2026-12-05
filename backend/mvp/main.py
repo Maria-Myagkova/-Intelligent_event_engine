@@ -71,7 +71,28 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
             entry = request.app.state.store.event(key)
         if not entry:
             raise HTTPException(404, "Событие не найдено")
+        if 'company_check' in entry:
+            entry['company_check']['enabled'] = live and entry['identity']['status'] == 'verified'
         return entry
+
+    @api.get("/api/v1/radar/companies/{inn}/history")
+    def company_history(inn: str, request: Request):
+        history = request.app.state.store.company_history(inn)
+        if history is None:
+            raise HTTPException(404, 'Компания отсутствует в справочнике действующих МСП пилота')
+        return {'items': history}
+
+    @api.post("/api/v1/radar/company-checks/{key}", status_code=202)
+    def refresh_company(key: str, request: Request):
+        store = request.app.state.store
+        entry = store.event(key)
+        if entry is None:
+            raise HTTPException(404, 'Событие не найдено')
+        if not live or not entry['inn'] or entry['identity']['status'] != 'verified':
+            raise HTTPException(409, 'Для этой карточки обновление источников недоступно')
+        queued = store.queue_company_check(entry['inn'], key, force=True)
+        request.app.state.scheduler.wake.set()
+        return {'queued': queued, 'status': store.event(key)['company_check']['status']}
 
     @api.get("/api/v1/radar/notifications")
     def notifications(request: Request):

@@ -30,6 +30,17 @@ if (-not $env:RADAR_TRIGGER_REGISTRY) {
     $env:RADAR_TRIGGER_REGISTRY = Join-Path $runtimeData 'manual_triggers.json'
 }
 $env:PYTHONPATH = $scoringBundle
+$taskDotEnv = Join-Path $taskRoot '.env'
+if (Test-Path -LiteralPath $taskDotEnv) {
+    Get-Content -LiteralPath $taskDotEnv | ForEach-Object {
+        if ($_ -match '^\s*(LLM_API_KEY|LLM_BASE_URL|LLM_MODEL)=(.*)$') {
+            $settingName = $Matches[1]
+            if (-not [Environment]::GetEnvironmentVariable($settingName, 'Process')) {
+                [Environment]::SetEnvironmentVariable($settingName, $Matches[2].Trim().Trim('"').Trim("'"), 'Process')
+            }
+        }
+    }
+}
 Write-Host 'ПСБ Радар: http://127.0.0.1:8765. Для остановки нажмите Ctrl+C.'
 & $taskPython -m uvicorn backend.mvp.main:app --host 127.0.0.1 --port 8765
 exit $LASTEXITCODE

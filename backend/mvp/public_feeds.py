@@ -91,7 +91,7 @@ def naurr_feed_settings(http):
     return entries
 
 
-def naurr_case(http, summary, companies):
+def naurr_article(http, summary):
     url = summary.get('url', '')
     if urlsplit(url).hostname != 'robotunion.ru' or '/tpost/' not in url:
         return None
@@ -108,9 +108,18 @@ def naurr_case(http, summary, companies):
     body = clean(' '.join(sections)) or clean(tree.text_content())
     if not title or not day or len(body) < 100:
         return None
+    return {'source': 'НАУРР · Кейсы роботизации', 'url': url, 'title': title,
+            'published': day, 'body': body, 'sections': sections}
+
+
+def naurr_case(http, summary, companies):
+    record = naurr_article(http, summary)
+    if not record:
+        return None
+    title, body, day, url = (record[key] for key in ('title', 'body', 'published', 'url'))
     matches = related_companies(title, companies)
     company = matches[0] if len(matches) == 1 else None
-    evidence = next((part for part in sections if re.search(r'внедр|запущ|результат|реализован', part, re.I)), body)
+    evidence = next((part for part in record['sections'] if re.search(r'внедр|запущ|результат|реализован', part, re.I)), body)
     facts = {'Категория кейса': summary.get('parts') or None}
     pilot_confirmed = bool(re.search(r'пилот\w*.{0,90}(?:принят|успешно заверш[её]н|переш[её]л.{0,20}тиражир)', body, re.I))
     return Event('naurr:' + summary['uid'], 'pilot_completed' if pilot_confirmed else 'deployment', title,
