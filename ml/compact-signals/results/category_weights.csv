@@ -1,0 +1,33 @@
+﻿route,family,category,coefficient,aggregation
+opportunity,tax,Налоговый долг и нарушения,0.0,strongest
+opportunity,court,Иски и судебные решения,0.0,strongest
+opportunity,enforcement,Исполнительные производства,0.0,strongest
+opportunity,insolvency,Стадии банкротства,0.0,strongest
+opportunity,finance,Финансовая динамика,0.0,strongest
+opportunity,corporate,Юридические и корпоративные изменения,0.0,strongest
+opportunity,orders,"Закупки, заказы и договоры",0.7454506806596471,strongest
+opportunity,execution,Стадии исполнения проекта,0.6310292253033752,strongest
+opportunity,validation,"Испытания, пилот и технологические релизы",1.307831221755105,strongest
+opportunity,capacity,Модернизация и масштабирование мощностей,0.8958108138846593,strongest
+opportunity,sites,Площадки и география,0.2405995555437924,strongest
+opportunity,supply,Сбои снабжения,0.0,strongest
+opportunity,hiring,Кадровые сигналы,0.36712569066393064,strongest
+opportunity,trade,Внешнеэкономические сделки,0.4756109854839664,strongest
+opportunity,support,Стадии господдержки,0.5769699584807545,strongest
+opportunity,compliance,"Допуски, патенты и локализация",0.0,strongest
+risk,tax,Налоговый долг и нарушения,0.3739107951166314,diminishing_returns
+risk,court,Иски и судебные решения,0.5940280795499249,diminishing_returns
+risk,enforcement,Исполнительные производства,0.5923865169501514,diminishing_returns
+risk,insolvency,Стадии банкротства,0.0,diminishing_returns
+risk,finance,Финансовая динамика,0.10365115962877613,diminishing_returns
+risk,corporate,Юридические и корпоративные изменения,0.0,diminishing_returns
+risk,orders,"Закупки, заказы и договоры",0.0,diminishing_returns
+risk,execution,Стадии исполнения проекта,0.0,diminishing_returns
+risk,validation,"Испытания, пилот и технологические релизы",0.0,diminishing_returns
+risk,capacity,Модернизация и масштабирование мощностей,0.0,diminishing_returns
+risk,sites,Площадки и география,0.0,diminishing_returns
+risk,supply,Сбои снабжения,0.6581173735003903,diminishing_returns
+risk,hiring,Кадровые сигналы,0.014387892783435035,diminishing_returns
+risk,trade,Внешнеэкономические сделки,0.0,diminishing_returns
+risk,support,Стадии господдержки,0.0,diminishing_returns
+risk,compliance,"Допуски, патенты и локализация",0.0,diminishing_returns

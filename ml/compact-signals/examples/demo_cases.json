@@ -1,0 +1,75 @@
+[
+  {
+    "scenario": "Протез: первое испытание, ранний источник",
+    "illustrative_future_outcome": {"event": "Запрос на финансирование подготовки серии", "date": "2026-11-16", "days": 67},
+    "input": {
+      "provenance": "synthetic", "company_id": "СИНТ-МЕД-001", "sector": "medtech", "as_of": "2026-09-10", "identity_verified": true,
+      "features": {"company_age_years": 5, "annual_revenue_rub": 42000000, "open_project_count": 1},
+      "news": [
+        {"origin_id": "SYN-TELEGRAM-001", "project_id": "SYN-PROSTHESIS-A", "published_at": "2026-09-04", "available_at": "2026-09-04", "text": "Инженерный телеграм-канал: компания «СИНТ-МЕД-001» успешно провела первое испытание прототипа нового протеза. Специалисты завершили проверку на стенде. Следующий этап по подготовке выпуска ещё обсуждается."}
+      ]
+    }
+  },
+  {
+    "scenario": "Тот же проект: две независимые стадии",
+    "illustrative_future_outcome": {"event": "Запрос на финансирование подготовки серии", "date": "2026-11-16", "days": 35},
+    "input": {
+      "provenance": "synthetic", "company_id": "СИНТ-МЕД-001", "sector": "medtech", "as_of": "2026-10-12", "identity_verified": true,
+      "features": {"company_age_years": 5, "annual_revenue_rub": 42000000, "open_project_count": 1, "orders_yoy": 0.26, "budget_gap_share": 0.22, "own_funds_share": 0.62},
+      "covered_triggers": ["T066", "T081", "T105", "T109", "T110", "T111"],
+      "observations": [
+        {"trigger_id": "T113", "verified": true, "origin_id": "SYN-TEST-PROTOCOL-A", "project_id": "SYN-PROSTHESIS-A", "event_date": "2026-09-04", "available_at": "2026-09-16"},
+        {"trigger_id": "T052", "verified": true, "origin_id": "SYN-ORDER-A", "project_id": "SYN-PROSTHESIS-A", "event_date": "2026-10-07", "available_at": "2026-10-10"}
+      ],
+      "news": [
+        {"origin_id": "SYN-TELEGRAM-001", "project_id": "SYN-PROSTHESIS-A", "published_at": "2026-09-04", "available_at": "2026-09-04", "text": "Инженерный телеграм-канал: компания «СИНТ-МЕД-001» успешно провела первое испытание прототипа нового протеза. Специалисты завершили проверку на стенде."}
+      ]
+    }
+  },
+  {
+    "scenario": "Протез: анонс вместо результата",
+    "illustrative_future_outcome": {"event": "Запроса на финансирование за 90 дней не наблюдалось"},
+    "input": {
+      "provenance": "synthetic", "company_id": "СИНТ-МЕД-002", "sector": "medtech", "as_of": "2026-09-10", "identity_verified": true,
+      "features": {"company_age_years": 5, "annual_revenue_rub": 42000000, "open_project_count": 1},
+      "news": [
+        {"origin_id": "SYN-TELEGRAM-002", "project_id": "SYN-PROSTHESIS-B", "published_at": "2026-09-04", "available_at": "2026-09-04", "text": "Первый тест опытного образца нового протеза у «СИНТ-МЕД-002» планируют на следующий квартал. Публикация не подтверждает, что испытания завершились успешно."}
+      ]
+    }
+  },
+  {
+    "scenario": "Протез: успешный тест, бюджет уже закрыт",
+    "illustrative_future_outcome": {"event": "Проект профинансирован своими средствами"},
+    "input": {
+      "provenance": "synthetic", "company_id": "СИНТ-МЕД-003", "sector": "medtech", "as_of": "2026-09-10", "identity_verified": true, "funding_already_confirmed": true,
+      "features": {"company_age_years": 5, "annual_revenue_rub": 43000000, "open_project_count": 1, "own_funds_share": 1.0, "budget_gap_share": 0.0},
+      "observations": [
+        {"trigger_id": "T113", "verified": true, "origin_id": "SYN-TEST-003", "project_id": "SYN-PROSTHESIS-C", "event_date": "2026-08-20", "available_at": "2026-09-03"}
+      ],
+      "news": [
+        {"origin_id": "SYN-BUDGET-003", "project_id": "SYN-PROSTHESIS-C", "published_at": "2026-09-05", "available_at": "2026-09-05", "text": "Первый тест протеза у «СИНТ-МЕД-003» прошёл успешно. Подготовка серии уже полностью профинансирована, расходы покрывает собственный бюджет."}
+      ]
+    }
+  },
+  {
+    "scenario": "Дублированный пост, юрлицо ещё не установлено",
+    "input": {
+      "provenance": "synthetic", "company_id": "СИНТ-БРЕНД-БЕЗ-ИНН", "sector": "medtech", "as_of": "2026-09-10", "identity_verified": false,
+      "news": [
+        {"origin_id": "SYN-TELEGRAM-004", "published_at": "2026-09-04", "available_at": "2026-09-04", "text": "Проект «СИНТ-БРЕНД-БЕЗ-ИНН» успешно завершил первый тест нового протеза. Оператор проекта в тексте не указан."},
+        {"origin_id": "SYN-TELEGRAM-004", "published_at": "2026-09-04", "available_at": "2026-09-05", "text": "Проект «СИНТ-БРЕНД-БЕЗ-ИНН» успешно завершил первый тест нового протеза. Оператор проекта в тексте не указан."}
+      ]
+    }
+  },
+  {
+    "scenario": "Протез: опубликован неудачный тест",
+    "illustrative_future_outcome": {"event": "Подготовка серии отложена"},
+    "input": {
+      "provenance": "synthetic", "company_id": "СИНТ-МЕД-005", "sector": "medtech", "as_of": "2026-09-10", "identity_verified": true,
+      "features": {"company_age_years": 5, "annual_revenue_rub": 42000000, "open_project_count": 1},
+      "news": [
+        {"origin_id": "SYN-TELEGRAM-005", "project_id": "SYN-PROSTHESIS-E", "published_at": "2026-09-04", "available_at": "2026-09-04", "text": "Первые испытания функционального протеза у «СИНТ-МЕД-005» не прошли. Причину разбирают, план серии отложен."}
+      ]
+    }
+  }
+]

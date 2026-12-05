@@ -6,6 +6,9 @@ __pycache__/
 node_modules/
 dist/
 data/
+!ml/compact-signals/data/
+ml/compact-signals/data/*
+!ml/compact-signals/data/trigger_catalog.csv
 *.log
 *.tsbuildinfo
 .DS_Store

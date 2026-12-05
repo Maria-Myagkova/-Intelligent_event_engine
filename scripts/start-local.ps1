@@ -7,10 +7,9 @@ if (-not (Test-Path -LiteralPath $taskPython)) {
     python -m venv .venv
     if ($LASTEXITCODE) { throw 'Не удалось создать окружение Python' }
 }
-$scoringBundle = Join-Path $taskRoot 'data\early-signals'
-$scoringArchive = 'ml/early-signals/PSB_early_signals.zip'
-& $taskPython -m zipfile -e $scoringArchive $scoringBundle
-if ($LASTEXITCODE) { throw 'Не удалось распаковать пакет скоринга' }
+$scoringBundle = Join-Path $taskRoot 'data\compact-signals'
+& $taskPython scripts/prepare_scoring.py --out $scoringBundle
+if ($LASTEXITCODE) { throw 'Не удалось подготовить пакет скоринга' }
 if (-not $SkipInstall) {
     & $taskPython -m pip install -r backend/requirements.txt -r (Join-Path $scoringBundle 'requirements.txt')
     if ($LASTEXITCODE) { throw 'Не удалось установить зависимости Python' }
@@ -26,6 +25,10 @@ try {
 } finally { Pop-Location }
 if ($Offline) { $env:MVP_LIVE = '0' } else { $env:MVP_LIVE = '1' }
 $env:RADAR_SCORING_DIR = $scoringBundle
+$runtimeData = if ($env:MVP_DATA_DIR) { $env:MVP_DATA_DIR } else { Join-Path $taskRoot 'data\mvp' }
+if (-not $env:RADAR_TRIGGER_REGISTRY) {
+    $env:RADAR_TRIGGER_REGISTRY = Join-Path $runtimeData 'manual_triggers.json'
+}
 $env:PYTHONPATH = $scoringBundle
 Write-Host 'ПСБ Радар: http://127.0.0.1:8765. Для остановки нажмите Ctrl+C.'
 & $taskPython -m uvicorn backend.mvp.main:app --host 127.0.0.1 --port 8765

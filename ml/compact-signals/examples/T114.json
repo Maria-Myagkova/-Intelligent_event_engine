@@ -1,0 +1,13 @@
+{
+  "id": "T114",
+  "name": "Поставщик подписал крупный договор по проекту",
+  "family": "orders",
+  "route": "opportunity",
+  "event_type": "project_contract_signed",
+  "window_days": 60,
+  "conditions": [
+    {"field": "company_role", "op": "eq", "value": "supplier"},
+    {"field": "amount_rub", "op": "gte", "value": 5000000}
+  ],
+  "links": [{"relation": "validation_to_orders", "side": "dependent"}]
+}

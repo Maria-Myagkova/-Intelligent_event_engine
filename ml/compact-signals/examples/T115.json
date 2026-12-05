@@ -1,0 +1,13 @@
+{
+  "id": "T115",
+  "name": "Принят к рассмотрению крупный иск о взыскании долга",
+  "family": "court",
+  "route": "risk",
+  "event_type": "debt_claim_accepted",
+  "window_days": 60,
+  "conditions": [
+    {"field": "company_role", "op": "eq", "value": "defendant"},
+    {"field": "amount_rub", "op": "gte", "value": 1000000}
+  ],
+  "links": [{"relation": "tax_to_court", "side": "dependent"}]
+}

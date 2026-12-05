@@ -1,0 +1,13 @@
+﻿id,route,leading_family,dependent_family,max_lag_days,coefficient
+validation_to_orders,opportunity,validation,orders,120,0.0
+validation_to_rollout,opportunity,validation,execution,120,0.0
+validation_to_capacity,opportunity,validation,capacity,120,0.0
+support_to_capacity,opportunity,support,capacity,120,0.0
+orders_to_execution,opportunity,orders,execution,120,0.0
+orders_to_hiring,opportunity,orders,hiring,90,0.0
+orders_to_trade,opportunity,orders,trade,120,0.0
+tax_to_court,risk,tax,court,120,0.9990324790182589
+court_to_enforcement,risk,court,enforcement,120,1.2142571272436062
+enforcement_to_insolvency,risk,enforcement,insolvency,120,0.6761155636197004
+finance_to_tax,risk,finance,tax,120,0.5892648239889998
+supply_to_stoppage,risk,supply,sites,90,0.8325525640299688

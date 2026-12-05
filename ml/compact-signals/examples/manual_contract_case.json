@@ -1,0 +1,30 @@
+{
+  "company_id": "СИНТ-МЕД-001",
+  "as_of": "2026-10-12",
+  "sector": "medtech",
+  "provenance": "synthetic",
+  "identity_verified": true,
+  "features": {"open_project_count": 1, "annual_revenue_rub": 42000000, "budget_gap_share": 0.22},
+  "observations": [
+    {
+      "trigger_id": "T113",
+      "verified": true,
+      "origin_id": "SYN-TEST-PROTOCOL-A",
+      "project_id": "SYN-PROSTHESIS-A",
+      "event_date": "2026-09-04",
+      "available_at": "2026-09-16"
+    }
+  ],
+  "facts": [
+    {
+      "event_type": "project_contract_signed",
+      "company_id": "СИНТ-МЕД-001",
+      "event_date": "2026-10-07",
+      "available_at": "2026-10-10",
+      "verified": true,
+      "origin_id": "SYN-ORDER-A",
+      "project_id": "SYN-PROSTHESIS-A",
+      "fields": {"company_role": "supplier", "amount_rub": 6300000}
+    }
+  ]
+}

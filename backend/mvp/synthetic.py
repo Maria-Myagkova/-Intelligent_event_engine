@@ -27,7 +27,7 @@ class Dataset:
     sectors: tuple[str, ...]
     feature_names: tuple[str, ...]
     trigger_ids: tuple[str, ...]
-    archived_scores: dict[str, dict[str, int]]
+    archived_scores: dict[str, dict[str, int | None]]
 
     def company(self, company_id, index):
         return {
@@ -64,7 +64,11 @@ def load_dataset(directory: str):
             if (row['provenance'] != 'synthetic' or company_id in archived
                     or cohorts[panel.split[companies[company_id]]] != 'test'):
                 raise ValueError('The archived scores must refer to unique synthetic test rows')
-            archived[company_id] = {route: int(row[f'{route}_score_1_100']) for route in ('opportunity', 'risk')}
+            scores = {}
+            for route in ('opportunity', 'risk'):
+                value = row[f'{route}_score_1_100']
+                scores[route] = int(value) if value else None
+            archived[company_id] = scores
     return Dataset(panel, companies, cohorts, sectors, feature_names, trigger_ids, archived)
 
 
@@ -102,41 +106,30 @@ def companies(
 
 def predict_snapshot(dataset: Dataset, index: int, directory: str):
     import numpy as np
-    from psb_signals.fusion import score_routes, trigger_scores
-    from psb_signals.panel import Panel, feature_context, trigger_features, trigger_rule
+    from psb_signals.compact import route_trigger_mask
+    from psb_signals.panel import Panel
 
     panel = Panel(**{field.name: getattr(dataset.panel, field.name)[index:index + 1] for field in fields(Panel)})
     with scorer_session(directory) as scorer:
-        if [trigger.id for trigger in scorer.triggers] != list(dataset.trigger_ids):
+        if scorer.base_ids != dataset.trigger_ids:
             raise HTTPException(503, 'Каталог датасета не совпадает с пакетом моделей')
-        context = feature_context(panel)
-        forecasts = []
-        for i, (trigger, model) in enumerate(zip(scorer.triggers, scorer.trigger_models, strict=True)):
-            features = trigger_features(panel, context, i)
-            # Match the dtype used to calibrate the archived rules before percentile ranking.
-            rule_values = np.asarray(trigger_rule(features, trigger.family), dtype=np.float64)
-            forecasts.append(model.predict(features, rule_values))
-        probabilities = np.column_stack(forecasts).astype(np.float32)
-        scores, states, _, strengths, confirmed = trigger_scores(
-            panel, scorer.triggers, scorer.trigger_models, probabilities,
-        )
-        routes = score_routes(panel, scorer.triggers, strengths, confirmed, scorer.route_models)
+        prediction = scorer.score_panel(panel)
+        scores, states = prediction['scores'][0], prediction['statuses'][0]
+        available = prediction['available'][0]
         return {
+            'model_count': scorer.model_count,
             'priority': {
                 route: {
-                    'score_1_100': int(result['score'][0]) if any(
-                        states[0, i] != 'missing_source'
-                        and (trigger.route == route or (route == 'risk' and trigger.route == 'mitigant'))
-                        for i, trigger in enumerate(scorer.triggers)
-                    ) else None,
+                    'score_1_100': int(result['score'][0])
+                    if available[route_trigger_mask(scorer.triggers, route)].any() else None,
                 }
-                for route, result in routes.items()
+                for route, result in prediction['priorities'].items()
             },
             'triggers': [{
-                'trigger_id': trigger.id, 'name': trigger.name, 'status': str(states[0, i]),
-                'score_1_100': int(scores[0, i]) if states[0, i] != 'missing_source' else None,
-                'forecast_model': model.name,
-            } for i, (trigger, model) in enumerate(zip(scorer.triggers, scorer.trigger_models, strict=True))],
+                'trigger_id': trigger.id, 'name': trigger.name, 'status': str(states[i]),
+                'score_1_100': int(scores[i]) if available[i] else None,
+                'forecast_model': scorer.forecast_name,
+            } for i, trigger in enumerate(scorer.triggers)],
             'features': {
                 name: float(value) if np.isfinite(value) else None
                 for name, value in zip(dataset.feature_names, panel.fields[0], strict=True)

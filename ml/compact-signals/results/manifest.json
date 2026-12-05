@@ -1,0 +1,20 @@
+{
+  "active_models": {
+    "news_text_classifier": 1,
+    "shared_event_forecast": 1,
+    "financing_ranker": 1,
+    "risk_ranker": 1
+  },
+  "model_count": 4,
+  "forecast_model": "shared_lightgbm",
+  "seed": 98431,
+  "base_triggers": 113,
+  "company_count": 31100,
+  "family_count": 16,
+  "dependency_count": 12,
+  "priority_aggregation": {
+    "opportunity": "strongest",
+    "risk": "diminishing_returns"
+  },
+  "provenance": "synthetic"
+}

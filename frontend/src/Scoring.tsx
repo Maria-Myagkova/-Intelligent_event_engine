@@ -16,6 +16,12 @@ type Result = {
   reason: string
 }
 
+const triggerStatus: Record<string, string> = {
+  confirmed_fact: 'Подтверждённое наблюдение',
+  unverified_candidate: 'Требует проверки',
+  forecast: 'Прогноз',
+}
+
 export function Scoring({ requestedInn = '', requestedCompanyId = '' }: { requestedInn?: string; requestedCompanyId?: string }) {
   const [coverage, setCoverage] = useState<Coverage>()
   const [demos, setDemos] = useState<Demo[]>([])
@@ -113,15 +119,15 @@ export function Scoring({ requestedInn = '', requestedCompanyId = '' }: { reques
           <summary>Триггеры с данными</summary>
           <dl className="rm-rule-details">{present.map(trigger => <div key={trigger.trigger_id}>
             <dt>{trigger.trigger_id} · {trigger.name}</dt>
-            <dd>{trigger.score_1_100} · {trigger.status === 'confirmed_fact' ? 'Подтверждённое наблюдение'
-              : trigger.status === 'unverified_candidate' ? 'Требует проверки' : 'Прогноз'}</dd>
+            <dd>{trigger.status === 'rule_not_matched' ? 'Условие правила не выполнено'
+              : `${trigger.score_1_100} · ${triggerStatus[trigger.status] ?? trigger.status}`}</dd>
           </div>)}</dl>
         </details>}
         {Boolean(result.evidence?.length) && <details>
           <summary>Источники наблюдений</summary>
           <ul>{result.evidence?.map(item => {
             const url = sourceUrl(item.source_url)
-            return <li key={item.event_id}>{item.trigger_id} · {url
+            return <li key={`${item.event_id}:${item.trigger_id}`}>{item.trigger_id} · {url
               ? <a href={url} target="_blank" rel="noreferrer">{item.title}</a>
               : item.title}</li>
           })}</ul>
