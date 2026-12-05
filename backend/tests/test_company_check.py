@@ -21,6 +21,10 @@ def test_existing_company_card_exposes_independent_sources(tmp_path):
         assert any(item['source'] == 'ФНС · Доходы и расходы' for item in history)
         assert all(item['id'] != key and not item['url'].endswith('.zip') for item in history)
         assert len(card['action']['products']) == 2
+        history_by_inn = client.get('/api/v1/radar/companies/5036173648/history').json()['items']
+        assert len(history_by_inn) > 1
+        assert all(not item['url'].endswith('.zip') for item in history_by_inn)
+        assert client.get('/api/v1/radar/companies/0000000000/history').status_code == 404
         assert client.post(f'/api/v1/radar/company-checks/{key}').status_code == 409
 
 

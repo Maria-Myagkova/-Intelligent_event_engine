@@ -23,6 +23,16 @@ def visible_facts(data):
     return [{"label": k, "value": v} for k, v in data.items()
             if k[:1].isupper() and v is not None and v != ""]
 
+
+def timeline(history):
+    return [
+        {'id': item.key, 'title': item.title, 'type': item.kind,
+         'stage': item.facts.get('claim_stage', item.stage), 'date': item.published, 'occurred': item.occurred,
+         'source': item.source, 'url': source_links(item.url)['url'], 'role': item.facts.get('Роль'),
+         'excerpt': item.evidence[0]['quote'] if item.facts.get('text_finding') else None}
+        for item in history[:20]
+    ]
+
 def card(event, observed, current, *, today=None, history=()):
     if event.company and event.company.inn in current:
         event = replace(event, company=current[event.company.inn])
@@ -155,10 +165,18 @@ class Store:
         return [item for item in cards if (not lane or item["lane"] == lane)
                 and (not kind or item["event_type"] == kind) and (not signals or item["action"])]
 
-    def _company_history(self, db, inn, minimum):
+    def _company_history(self, db, inn):
+        minimum = (datetime.now(MSK).date() - timedelta(days=365)).isoformat()
         rows = db.execute("""SELECT body FROM events WHERE json_extract(body, '$.company.inn') = ?
                              AND published >= ? ORDER BY published DESC, id""", (inn, minimum))
         return [decode_event(row['body']) for row in rows]
+
+    def company_history(self, inn):
+        with self.connection() as db:
+            company = db.execute('SELECT body FROM companies WHERE inn=?', (inn,)).fetchone()
+            if company is None or not json.loads(company['body'])['active']:
+                return None
+            return timeline(self._company_history(db, inn))
 
     def event(self, key):
         with self.connection() as db:
@@ -169,18 +187,11 @@ class Store:
             if not event.company:
                 return card(event, row['observed'], {})
             inn = event.company.inn
-            history = self._company_history(db, inn, (datetime.now(MSK).date() - timedelta(days=365)).isoformat())
+            history = self._company_history(db, inn)
             check = db.execute('SELECT * FROM company_checks WHERE inn=?', (inn,)).fetchone()
         history = [item for item in history if item.key != event.key]
         result = card(event, row['observed'], self.companies(), history=history)
-        result['company_history'] = [
-            {'id': item.key, 'title': item.title, 'type': item.kind,
-             'stage': item.facts.get('claim_stage', item.stage), 'date': item.published, 'occurred': item.occurred,
-             'source': item.source, 'url': source_links(item.url)['url'],
-             'role': item.facts.get('Роль'),
-             'excerpt': item.evidence[0]['quote'] if item.facts.get('text_finding') else None}
-            for item in history[:20]
-        ]
+        result['company_history'] = timeline(history)
         result['company_check'] = ({'status': check['status'], 'checked_at': check['checked_at'],
                                    'report': json.loads(check['report'] or '{}')} if check else {'status': 'idle'})
         return result

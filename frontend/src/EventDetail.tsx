@@ -152,8 +152,8 @@ function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => v
   const [error, setError] = useState('')
   const check = event.company_check
   const history = event.company_history ?? []
-  if (!check) return null
-  const checking = check.status === 'queued' || check.status === 'running'
+  const status = check?.status ?? 'idle'
+  const checking = status === 'queued' || status === 'running'
   const messages = {
     idle: 'Показаны сведения, уже собранные Радаром.',
     queued: 'Проверка источников в очереди.',
@@ -162,8 +162,8 @@ function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => v
     partial: 'Проверка завершена с частичным охватом.',
     error: 'Проверку завершить не удалось.',
   }
-  const model = check.report?.model
-  const modelMessage = model === 'used' ? `DeepSeek добавил записей: ${check.report?.findings ?? 0}.`
+  const model = check?.report?.model
+  const modelMessage = model === 'used' ? `DeepSeek добавил записей: ${check?.report?.findings ?? 0}.`
     : model === 'limited' ? 'DeepSeek временно ограничил запросы.'
     : model === 'unavailable' ? 'DeepSeek временно недоступен.'
     : model === 'disabled' ? 'DeepSeek не настроен.' : ''
@@ -195,15 +195,21 @@ function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => v
   return <section className="rm-panel rm-company-history" aria-labelledby="company-history-title">
     <div className="rm-toolbar">
       <h2 id="company-history-title">История компании</h2>
-      {check.enabled && <button type="button" className="rm-secondary" disabled={checking || sending}
+      {check?.enabled && <button type="button" className="rm-secondary" disabled={checking || sending}
         onClick={() => void requestCheck()}>Проверить свежие данные</button>}
     </div>
-    <p role="status" className="rm-meta">{messages[check.status]} {check.checked_at && ` ${formatStamp(check.checked_at)}.`} {modelMessage}</p>
+    {event.company_history && <p role="status" className="rm-meta">
+      {messages[status]} {check?.checked_at && ` ${formatStamp(check.checked_at)}.`} {modelMessage}
+    </p>}
     {error && <p role="alert">{error}</p>}
-    {check.report?.message && <p>{check.report.message}</p>}
-    {history.length > 0 ? renderEntries(history.slice(0, 5)) : <p>В базе пока нет других событий по этому ИНН.</p>}
+    {check?.report?.message && <p>{check.report.message}</p>}
+    {history.length > 0 ? renderEntries(history.slice(0, 5)) : <p>{
+      !event.inn ? 'Чтобы показать историю, нужен подтверждённый ИНН компании.'
+        : event.company_history ? 'В базе пока нет других событий по этому ИНН за последний год.'
+          : 'История для этого ИНН пока недоступна.'
+    }</p>}
     {history.length > 5 && <details><summary>Ещё события ({history.length - 5})</summary>{renderEntries(history.slice(5))}</details>}
-    {!!check.report?.sources?.length && <details>
+    {!!check?.report?.sources?.length && <details>
       <summary>Результаты проверки источников</summary>
       <ul>{check.report.sources.map((source, index) => <li key={`${source.name}:${index}`}>
         {source.name} · {source.status === 'ok' ? `Найдено ${source.found}`
