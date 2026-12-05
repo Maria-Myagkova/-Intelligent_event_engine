@@ -1,108 +1,287 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { DateRangePicker, rangeLabel } from './DateRangePicker'
+import type { DateRange } from './DateRangePicker'
+import { sourceUrl } from './api'
+import {
+  actionFor, activityDate, dayAfter, dayKey, eventLabels, formatDay, formatStamp, laneLabels,
+  periodStart, radarStream, sourceStream,
+} from './radarData'
+import type { EventCard, Lane, ManagerAction, Stream } from './radarData'
+import { triggerCatalog } from './triggerCatalog'
 
-type Lane = 'ready' | 'review' | 'market'
-type Proof = { quote: string; url?: string; locator?: { xml_file: string; record_id: string } }
-type Card = {
-  id: string; lane: Lane; event_type: string; subject: string; inn: string | null; description: string
-  modality: string; period: string | null
-  source: { name: string; url: string; published_at: string | null }
-  display_facts: { label: string; value: string }[]; review_reasons: string[]
-  identity: {
-    company?: { name: string; okved_main: string; category: string } | null
-    evidence: Proof[]; candidates?: { inn: string; name: string; region: string }[]
-  }
-  evidence?: Proof[]
-  context?: { title: string; date: string | null; value?: string; currency?: string; url: string }[]
-}
-const lanes: Record<Lane, string> = { ready: 'События с ИНН', review: 'На уточнении', market: 'Рынок и программы' }
-const names: Record<string, string> = {
-  tax_debt: 'Налоговая задолженность', business_expansion: 'Расширение', funding_raised: 'Финансирование',
-  support_program: 'Программа поддержки', industry_change: 'Изменение рынка', contract_signed: 'Договор',
-  business_closure: 'Закрытие объектов', other_business_event: 'Другой факт бизнеса', grant_awarded: 'Грант',
-  sales_channel: 'Канал сбыта', foreign_trade: 'ВЭД',
-}
-const categories: Record<string, string> = { micro: 'Микропредприятие', small: 'Малое предприятие', medium: 'Среднее предприятие' }
-const day = (value: string | null) => value
-  ? new Date(value).toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow' }) : 'Не сообщена'
-async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error('API ' + response.status)
-  return response.json()
+export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' | 'risk' | 'ok' }) {
+  return <span className="rm-pill" data-tone={tone}>{children}</span>
 }
 
-export function Radar() {
-  const [lane, setLane] = useState<Lane>('ready')
-  const [page, setPage] = useState(0)
-  const [items, setItems] = useState<Card[]>([])
-  const [counts, setCounts] = useState({ ready: 0, review: 0, market: 0 })
-  const [selected, setSelected] = useState<string | null>(null)
-  const [detail, setDetail] = useState<Card | null>(null)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  useEffect(() => {
+export function eventLink(section: 'signals' | 'events', id: string) {
+  return `#${section}/${encodeURIComponent(id)}`
+}
+
+const byLatest = (first: EventCard, second: EventCard) => Date.parse(activityDate(second)) - Date.parse(activityDate(first))
+const eventName = (event: EventCard) => eventLabels[event.event_type] ?? 'Событие компании'
+
+type FeedState = {
+  items: EventCard[]
+  offsets: (number | null)[]
+  pending: boolean
+  failed: boolean
+}
+
+function useFeed(streams: Stream[]) {
+  const [state, setState] = useState<FeedState>({ items: [], offsets: [], pending: true, failed: false })
+  const request = useRef<AbortController | null>(null)
+
+  const fetchPages = useCallback(async (offsets: (number | null)[], reset: boolean) => {
+    request.current?.abort()
     const controller = new AbortController()
-    setLoading(true)
-    async function update() {
-      try {
-        const result = await get<{ items: Card[]; counts: typeof counts }>(
-          '/api/v1/radar/events?lane=' + lane + '&limit=20&offset=' + page * 20, controller.signal)
-        if (!controller.signal.aborted) { setItems(result.items); setCounts(result.counts); setError(''); setLoading(false) }
-      } catch (err) {
-        if (!controller.signal.aborted) { setError(String(err)); setLoading(false) }
+    request.current = controller
+    setState(current => ({
+      items: reset ? [] : current.items,
+      offsets,
+      pending: true,
+      failed: false,
+    }))
+
+    const results = await Promise.allSettled(streams.map((stream, index) => {
+      const offset = offsets[index]
+      return offset == null ? null : stream(offset, controller.signal)
+    }))
+    if (controller.signal.aborted) return
+
+    setState(current => {
+      const byId = new Map(current.items.map(item => [item.id, item]))
+      const next = results.map((result, index) => {
+        if (result.status === 'rejected') return offsets[index]
+        result.value?.items.forEach(item => byId.set(item.id, item))
+        return result.value?.next ?? null
+      })
+      return {
+        items: Array.from(byId.values()).sort(byLatest),
+        offsets: next,
+        pending: false,
+        failed: results.some(result => result.status === 'rejected'),
       }
-    }
-    void update()
-    const timer = setInterval(() => void update(), 6000)
-    return () => { controller.abort(); clearInterval(timer) }
-  }, [lane, page])
+    })
+  }, [streams])
+
+  const refresh = useCallback(() => fetchPages(streams.map(() => 0), true), [fetchPages, streams])
   useEffect(() => {
-    const controller = new AbortController()
-    setDetail(null)
-    if (selected) void get<Card>('/api/v1/radar/events/' + encodeURIComponent(selected), controller.signal)
-      .then(value => { if (!controller.signal.aborted) setDetail(value) })
-      .catch(err => { if (!controller.signal.aborted) setError(String(err)) })
-    return () => controller.abort()
-  }, [selected])
-  return <section className="panel">
-    <div className="panel-toolbar" style={{ flexWrap: 'wrap', gap: 12 }}>
-      {(Object.keys(lanes) as Lane[]).map(key => <button key={key} className={lane === key ? 'primary' : 'secondary'}
-        onClick={() => { setLane(key); setPage(0); setSelected(null) }}>{lanes[key]} · {counts[key]}</button>)}
+    void refresh()
+    return () => request.current?.abort()
+  }, [refresh])
+
+  return {
+    ...state,
+    hasMore: state.offsets.some(offset => offset !== null),
+    more: () => fetchPages(state.offsets, false),
+    refresh,
+  }
+}
+
+function FeedFooter({ feed, empty }: { feed: ReturnType<typeof useFeed>; empty?: ReactNode }) {
+  return <>
+    {feed.pending && <p className="rm-empty" role="status">Загружаем данные…</p>}
+    {feed.failed && <div className="rm-empty rm-inline" role="alert">
+      <span>{feed.items.length ? 'Часть записей пока недоступна.' : 'Сервис событий сейчас недоступен.'}</span>
+      <button type="button" className="rm-secondary" onClick={() => void feed.more()}>Повторить</button>
+    </div>}
+    {!feed.pending && !feed.failed && empty}
+    {!feed.pending && !feed.failed && feed.hasMore && <div className="rm-toolbar rm-load-more">
+      <button type="button" className="rm-secondary" onClick={() => void feed.more()}>Загрузить ещё</button>
+    </div>}
+  </>
+}
+
+type Quick = 'all' | 'today' | 'offer' | 'risk'
+type Signal = { event: EventCard; action: ManagerAction }
+const quickLabels = { today: 'В работу сегодня', offer: 'Предложения', risk: 'Проверить риски' } as const
+
+export function Signals({ work, today }: { work: Set<string>; today: string }) {
+  const [quick, setQuick] = useState<Quick>('all')
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const streams = useMemo(() => {
+    const since = periodStart(30, today)
+    return ['tender_awarded', 'contract_cancelled'].map(type => radarStream('ready', { since }, type))
+  }, [today])
+  const feed = useFeed(streams)
+  const signals = feed.items.flatMap<Signal>(event => {
+    const action = actionFor(event, today)
+    return action ? [{ event, action }] : []
+  }).sort((a, b) => Number(b.action.urgent) - Number(a.action.urgent)
+    || Number(b.action.kind === 'risk') - Number(a.action.kind === 'risk')
+    || byLatest(a.event, b.event))
+  const matchesQuick = ({ event, action }: Signal, value: Quick) => value === 'all'
+    || (value === 'today' ? action.urgent && !work.has(event.id) : action.kind === value)
+  const term = query.trim().toLocaleLowerCase('ru')
+  const visible = signals.filter(signal => matchesQuick(signal, quick)
+    && (!term || signal.event.subject.toLocaleLowerCase('ru').includes(term) || signal.event.inn?.includes(term))
+    && (!status || (status === 'active') === work.has(signal.event.id)))
+
+  return <section aria-labelledby="signals-title">
+    <header className="rm-title rm-signals-head">
+      <h1 id="signals-title">Сигналы</h1>
+      <time className="rm-meta" dateTime={today}>{formatDay(today)}</time>
+    </header>
+    <div className="rm-quick" aria-label="Быстрые фильтры">
+      {(Object.entries(quickLabels) as [Exclude<Quick, 'all'>, string][]).map(([key, label]) => (
+        <button key={key} type="button" data-quick={key} aria-pressed={quick === key}
+          onClick={() => setQuick(quick === key ? 'all' : key)}>
+          <strong>{feed.pending && feed.items.length === 0 || feed.failed && feed.items.length === 0
+            ? '—' : signals.filter(signal => matchesQuick(signal, key)).length}</strong>
+          <span>{label}</span>
+        </button>
+      ))}
     </div>
-    <p className="muted" style={{ padding: '0 24px' }}>{lane === 'ready'
-      ? 'Компания установлена. Факты доступны для проверки продуктовых правил.'
-      : lane === 'review' ? 'Сохраняем событие и показываем, какие сведения ещё нужны.'
-      : 'Отраслевые изменения и условия программ. Компании-получатели определяются отдельно.'}</p>
-    {error && <p role="alert" className="error-text" style={{ padding: 24 }}>{error}</p>}
-    {loading ? <p className="empty">Загружаем события…</p> : items.length === 0
-      ? <p className="empty">В этой группе пока нет событий</p>
-      : items.map(item => <div key={item.id} className="document-row"><div className="doc-title">
-        <small>{names[item.event_type] ?? item.event_type} · {item.modality === 'plan' ? 'План' : item.modality === 'hypothesis' ? 'Предположение' : 'Факт источника'}</small>
-        <h3>{item.subject}</h3>{item.inn && <b>ИНН {item.inn}</b>}<p>{item.description}</p>
-        <small>{item.source.name} · Публикация {day(item.source.published_at)}{item.period && ' · Период события ' + item.period}</small>
-        {item.review_reasons.map(reason => <small key={reason}>{reason}</small>)}</div>
-        <button className="secondary" onClick={() => setSelected(item.id)}>Факты и источники</button></div>)}
-    <div className="panel-toolbar"><button className="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Назад</button>
-      <span>{page + 1}</span><button className="secondary" disabled={(page + 1) * 20 >= counts[lane]} onClick={() => setPage(page + 1)}>Далее</button></div>
-    {selected && <div className="overlay drawer-overlay" onClick={() => setSelected(null)}>
-      <section className="drawer" role="dialog" aria-modal="true" aria-label="Факты события" onClick={event => event.stopPropagation()}>
-        <button className="close" aria-label="Закрыть" onClick={() => setSelected(null)}>×</button>
-        {!detail ? <p>Загружаем доказательства…</p> : <><div className="eyebrow">{lanes[detail.lane]}</div>
-          <h2>{detail.subject}</h2>{detail.inn && <h3>ИНН {detail.inn}</h3>}<p>{detail.description}</p>
-          {detail.review_reasons.length > 0 && <div className="notice">{detail.review_reasons.map(reason => <p key={reason}>{reason}</p>)}</div>}
-          <h3>Подтверждённые сведения</h3><dl className="facts">{detail.display_facts.map((fact, i) => <div key={i}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
-          <a href={detail.source.url} target="_blank" rel="noreferrer">Открыть публикацию · {detail.source.name}</a>
-          {detail.identity.company && <div className="notice"><b>{detail.identity.company.name}</b><p>ОКВЭД {detail.identity.company.okved_main} · {categories[detail.identity.company.category] ?? detail.identity.company.category}</p></div>}
-          {detail.identity.candidates?.map(candidate => <div className="notice" key={candidate.inn}>Кандидат · {candidate.name}<p>ИНН {candidate.inn} · {candidate.region}</p></div>)}
-          {detail.identity.evidence.map((proof, i) => <div className="evidence" key={'identity-' + i}><blockquote>{proof.quote}</blockquote>
-            {proof.url && <a href={proof.url} target="_blank" rel="noreferrer">Источник реквизитов</a>}</div>)}
-          <h3>Доказательства события</h3>{detail.evidence?.map((proof, i) => <div className="evidence" key={i}><blockquote>{proof.quote}</blockquote>
-            {proof.locator && <small>{proof.locator.xml_file} · запись {proof.locator.record_id}</small>}
-            {proof.url && <a href={proof.url} target="_blank" rel="noreferrer">Исходный выпуск</a>}</div>)}
-          {detail.context && detail.context.length > 0 && <><h3>Другие сведения по этому ИНН</h3>
-            {detail.context.map((item, i) => <p key={i}><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a>
-              {' · ' + (item.date ?? 'Дата неизвестна') + ' ' + (item.value ?? '') + ' ' + (item.currency ?? '')}</p>)}</>}
-          <details><summary>JSON для интеграции</summary><pre>{JSON.stringify(detail, null, 2)}</pre></details>
-        </>}
-      </section></div>}
+    <section className="rm-panel" aria-label="Очередь менеджера">
+      <div className="rm-toolbar">
+        <div className="rm-inline"><h2>Очередь менеджера</h2><span className="rm-count" aria-live="polite">{visible.length}</span></div>
+        <div className="rm-inline rm-queue-controls">
+          <input type="search" value={query} aria-label="Компания или ИНН" placeholder="Компания или ИНН"
+            onChange={event => setQuery(event.target.value)} />
+          <span className="rm-status-picker">
+            <select value={status} aria-label="Статус работы" onChange={event => setStatus(event.target.value)}>
+              <option value="">Любой статус</option><option value="new">Новые</option><option value="active">В работе</option>
+            </select>
+          </span>
+          <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
+        </div>
+      </div>
+      {visible.length > 0 && <div className="rm-columns rm-grid" aria-hidden="true">
+        <span>Компания и событие</span><span>Следующее действие</span><span>Важность и срок</span><span />
+      </div>}
+      {visible.map(({ event, action }) => (
+        <a key={event.id} href={eventLink('signals', event.id)} className="rm-signal rm-grid" data-urgent={action.urgent}>
+          <span className="rm-stack"><strong>{event.subject}</strong><span className="rm-meta">{eventName(event)}</span></span>
+          <span className="rm-stack"><strong>{action.rule.product}</strong><span className="rm-pills">
+            <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
+            {work.has(event.id) && <Badge tone="ok">В работе</Badge>}
+          </span></span>
+          <span className="rm-stack">
+            <span className="rm-meta">{action.importance} важность</span>
+            <Badge tone={action.urgent ? 'warm' : undefined}>{action.urgency}</Badge>
+          </span><span className="rm-arrow" aria-hidden="true">›</span>
+        </a>
+      ))}
+      <FeedFooter feed={feed} empty={!visible.length && <div className="rm-empty">
+        {term || status || quick !== 'all'
+          ? 'По выбранным условиям сигналов нет.'
+          : <><h3>Подтверждённых сигналов пока нет</h3><p>Записи закупок и события на проверке доступны в <a href="#events">ленте событий</a>.</p></>}
+      </div>} />
+    </section>
+  </section>
+}
+
+const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней']] as const
+const lanes: Lane[] = ['ready', 'review', 'market']
+
+export function Events({ today }: { today: string }) {
+  const [days, setDays] = useState<number>(1)
+  const [range, setRange] = useState<DateRange | null>(null)
+  const presetStart = periodStart(days, today)
+  const since = range ? periodStart(1, range.from) : presetStart
+  const until = dayAfter(range?.to ?? today)
+  const streams = useMemo(() => {
+    const bounds = { since, until }
+    return [
+      ...lanes.map(lane => radarStream(lane, bounds)),
+      sourceStream('eis', bounds), sourceStream('trudvsem', bounds), sourceStream('ervk', bounds),
+    ]
+  }, [since, until])
+  const feed = useFeed(streams)
+  const groups = new Map<string, EventCard[]>()
+  for (const event of feed.items) {
+    const date = new Date(activityDate(event))
+    const key = Number.isNaN(date.getTime()) ? '' : dayKey(date)
+    const group = groups.get(key) ?? []
+    group.push(event)
+    groups.set(key, group)
+  }
+
+  return <section aria-labelledby="events-title">
+    <header className="rm-title"><div><h1 id="events-title">Все события</h1><p>По дате публикации или получения записи</p></div></header>
+    <div className="rm-toolbar rm-periods">
+      <div className="rm-inline" aria-label="Период">
+        {periods.map(([value, name]) => <button key={value} type="button" className="rm-secondary" aria-pressed={!range && days === value}
+          onClick={() => { setRange(null); setDays(value) }}>{name}</button>)}
+        <DateRangePicker value={range} fallback={{ from: dayKey(new Date(presetStart)), to: today }} today={today} onApply={setRange} />
+      </div>
+      <div className="rm-inline">
+        {range && <span className="rm-meta">{rangeLabel(range)}</span>}
+        <span className="rm-meta" aria-live="polite">Показано {feed.items.length}</span>
+        <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
+      </div>
+    </div>
+    <div className="rm-panel">
+      {Array.from(groups, ([day, events]) => <section key={day} aria-label={day ? formatDay(day) : 'Без даты'}>
+        <h2 className="rm-day">{day ? formatDay(day) : 'Дата отсутствует'}</h2>
+        {events.map(event => {
+          const action = actionFor(event, today)
+          return <a key={event.id} href={eventLink('events', event.id)} className="rm-event">
+            <span className="rm-stack"><strong>{eventName(event)}</strong>
+              <span className="rm-meta">{event.subject} · {event.source.name} · {formatStamp(activityDate(event))}</span></span>
+            <span className="rm-pills">{action
+              ? <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
+              : <Badge tone={event.lane === 'review' ? 'warm' : undefined}>{laneLabels[event.lane]}</Badge>}</span>
+            <span className="rm-arrow" aria-hidden="true">›</span>
+          </a>
+        })}
+      </section>)}
+      <FeedFooter feed={feed} empty={!feed.items.length && <p className="rm-empty">За этот период событий нет.</p>} />
+    </div>
+  </section>
+}
+
+const categories = new Map<string, typeof triggerCatalog>()
+for (const rule of triggerCatalog) {
+  const group = categories.get(rule.category) ?? []
+  group.push(rule)
+  categories.set(rule.category, group)
+}
+
+export function Catalog() {
+  const [category, setCategory] = useState('Контракты и закупки')
+
+  return <section aria-labelledby="catalog-title">
+    <header className="rm-title"><div><h1 id="catalog-title">Каталог триггеров</h1>
+      <p>Промышленная робототехника, автоматизация и приборостроение</p>
+      <p>{triggerCatalog.length} правил в {categories.size} категориях</p></div></header>
+    <div className="rm-catalog">
+      <section className="rm-panel" aria-label="Категории триггеров">
+        <div className="rm-section-title"><h2>Категории</h2></div>
+        {Array.from(categories, ([name, rules]) => <button key={name} type="button" className="rm-cat"
+          aria-pressed={name === category} onClick={() => setCategory(name)}><span>{name}</span><Badge>{rules.length}</Badge></button>)}
+      </section>
+      <section className="rm-panel" aria-label="Правила выбранной категории">
+        <div className="rm-section-title"><h2>{category}</h2></div>
+        <div className="rm-section-body">
+          {categories.get(category)?.map(rule => <details className="rm-rule" key={rule.id}>
+            <summary><Badge>{rule.id}</Badge> {rule.name}</summary>
+            <p>{rule.product}</p><p className="rm-meta">{rule.condition}</p>
+            <dl className="rm-rule-details">
+              <dt>Подсегмент</dt><dd>{rule.segment}</dd>
+              <dt>Направление</dt><dd>{rule.direction} · {rule.sign.toLocaleLowerCase('ru')} сигнал</dd>
+              <dt>Горизонт</dt><dd>{rule.horizon}</dd>
+              <dt>Что проверять</dt><dd>{rule.measure}</dd>
+              <dt>Формула или правило</dt><dd>{rule.formula}</dd>
+              <dt>Источник</dt><dd>{rule.origin}</dd>
+              <dt>Ссылки и места проверки</dt>
+              <dd className="rm-rule-references">
+                {rule.reference.split('\n').map((reference, index) => {
+                  const href = sourceUrl(reference)
+                  return <div key={index}>{href
+                    ? <a href={href} target="_blank" rel="noopener noreferrer">{reference}</a>
+                    : reference}</div>
+                })}
+              </dd>
+              <dt>Доступность данных</dt><dd>{rule.availability}</dd>
+              <dt>Автоматизация</dt><dd>{rule.automation}</dd>
+              <dt>Перед выводом</dt><dd>{rule.checks}</dd>
+            </dl>
+          </details>)}
+        </div>
+      </section>
+    </div>
   </section>
 }
