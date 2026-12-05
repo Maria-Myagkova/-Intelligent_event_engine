@@ -17,18 +17,19 @@ function ProofItem({ proof }: { proof: Proof }) {
   </div>
 }
 
-function ShareDialog({ event, action, section }: {
+function ShareDialog({ event, action, section, mode }: {
   event: EventCard
   action: ManagerAction | null
   section: 'signals' | 'events'
+  mode: DataMode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const summaryField = useRef<HTMLTextAreaElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
-  const link = new URL(radarLink(section, event.id, event.synthetic_company_id ? 'synthetic' : 'real'), window.location.href).href
+  const link = new URL(radarLink(section, event.id, mode), window.location.href).href
   const note = [
-    event.synthetic_company_id && `Синтетика · ${event.synthetic_company_id}`,
+    mode === 'synthetic' && event.synthetic_company_id && `Синтетика · ${event.synthetic_company_id}`,
     `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
     eventLabels[event.event_type] ?? 'Событие компании',
     action && `${action.rule.product}. ${action.next}\n${action.importance} важность. ${action.urgency}.\n${action.rule.id} — ${action.rule.name}`,
@@ -162,7 +163,7 @@ export function EventDetail({ id, section, mode, active, toggle }: {
     {back}
     <header className="rm-title rm-case-title">
       <div className="rm-pills">
-        {event.synthetic_company_id && <Badge tone="warm">Синтетика</Badge>}
+        {mode === 'synthetic' && event.synthetic_company_id && <Badge tone="warm">Синтетика</Badge>}
         {action ? <>
           <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
           <Badge tone={action.urgent ? 'warm' : undefined}>{action.urgency}</Badge>
@@ -197,7 +198,7 @@ export function EventDetail({ id, section, mode, active, toggle }: {
         </button>}
         {(event.inn || event.synthetic_company_id) && <a className="rm-secondary"
           href={radarLink('scoring', event.synthetic_company_id ?? event.inn ?? undefined, mode)}>Скоринг компании</a>}
-        <ShareDialog event={event} action={action} section={section} />
+        <ShareDialog event={event} action={action} section={section} mode={mode} />
       </div>
     </section>
     <Sources event={event} action={action} />

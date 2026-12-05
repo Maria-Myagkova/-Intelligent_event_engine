@@ -11,7 +11,7 @@ from .ingestion import Collector, Scheduler, add_seeds
 from .priority import router as priority_router, scoring_directory
 from .store import Store
 from .synthetic import router as synthetic_router
-from .synthetic_feed import synthetic_feed
+from .synthetic_feed import combined_card, combined_page, synthetic_feed
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,20 +47,29 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
     @api.get("/api/v1/radar/events")
     def events(request: Request, lane: str | None = None, event_type: str | None = None,
                signals: bool = False, since: str | None = None, until: str | None = None,
-               mode: Literal["real", "synthetic"] = "real", query: str = Query("", max_length=80),
+               mode: Literal["real", "synthetic", "mixed"] = "real", query: str = Query("", max_length=80),
                limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
         if mode == "synthetic":
             return synthetic_feed(scoring_directory()).page(
                 lane=lane, event_type=event_type, signals=signals, since=since, until=until,
                 query=query, offset=offset, limit=limit,
             )
+        if mode == "mixed":
+            entries = request.app.state.store.events(lane, event_type, signals)
+            return combined_page(
+                synthetic_feed(scoring_directory()) if os.getenv("RADAR_SCORING_DIR") else None,
+                entries, lane=lane, event_type=event_type, signals=signals,
+                since=since, until=until, query=query, offset=offset, limit=limit,
+            )
         entries = request.app.state.store.events(lane, event_type, signals, since)
         return {"items": entries[offset:offset + limit], "total": len(entries)}
 
     @api.get("/api/v1/radar/events/{key}")
-    def event(key: str, request: Request, mode: Literal["real", "synthetic"] = "real"):
-        if mode == "synthetic":
+    def event(key: str, request: Request, mode: Literal["real", "synthetic", "mixed"] = "real"):
+        if mode == "synthetic" or (mode == "mixed" and key.startswith("synthetic:")):
             entry = synthetic_feed(scoring_directory()).detail(key)
+            if entry is not None and mode == "mixed":
+                entry = combined_card(entry)
         else:
             entry = request.app.state.store.event(key)
         if not entry:

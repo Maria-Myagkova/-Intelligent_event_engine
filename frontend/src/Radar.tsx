@@ -102,12 +102,12 @@ export function Signals({ work, today, mode }: { work: Set<string>; today: strin
   const [quick, setQuick] = useState<Quick>('all')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
-  const sourceQuery = mode === 'synthetic' ? query.trim() : ''
+  const sourceQuery = mode !== 'real' ? query.trim() : ''
   const streams = useMemo(() => {
-    const since = periodStart(121, today)
+    const since = mode === 'mixed' ? undefined : periodStart(121, today)
     return [radarStream('ready', { since }, true, mode, sourceQuery)]
   }, [today, mode, sourceQuery])
-  const feed = useFeed(streams, mode === 'real')
+  const feed = useFeed(streams, mode !== 'synthetic')
   const signals = feed.items.flatMap<Signal>(event => {
     const action = actionFor(event)
     return action ? [{ event, action }] : []
@@ -143,7 +143,7 @@ export function Signals({ work, today, mode }: { work: Set<string>; today: strin
         </span></div>
         <div className="rm-inline rm-queue-controls">
           <input type="search" value={query} aria-label="Найти компанию" maxLength={80}
-            placeholder={mode === 'synthetic' ? 'ID компании' : 'Компания или ИНН'}
+            placeholder={mode === 'real' ? 'Компания или ИНН' : 'Компания, ИНН или ID'}
             onChange={event => setQuery(event.target.value)} />
           <span className="rm-status-picker">
             <select value={status} aria-label="Статус работы" onChange={event => setStatus(event.target.value)}>
@@ -181,16 +181,16 @@ export function Signals({ work, today, mode }: { work: Set<string>; today: strin
 const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней'], [120, 'За 120 дней']] as const
 
 export function Events({ today, mode }: { today: string; mode: DataMode }) {
-  const [days, setDays] = useState<number>(120)
+  const [days, setDays] = useState<number>(mode === 'mixed' ? 0 : 120)
   const [range, setRange] = useState<DateRange | null>(null)
-  const presetStart = periodStart(days, today)
+  const presetStart = days ? periodStart(days, today) : undefined
   const since = range ? periodStart(1, range.from) : presetStart
-  const until = dayAfter(range?.to ?? today)
+  const until = range || days ? dayAfter(range?.to ?? today) : undefined
   const streams = useMemo(() => {
     const bounds = { since, until }
     return [radarStream(null, bounds, false, mode)]
   }, [since, until, mode])
-  const feed = useFeed(streams, mode === 'real')
+  const feed = useFeed(streams, mode !== 'synthetic')
   const groups = new Map<string, EventCard[]>()
   for (const event of feed.items) {
     const date = new Date(activityDate(event))
@@ -204,9 +204,9 @@ export function Events({ today, mode }: { today: string; mode: DataMode }) {
     <header className="rm-title"><div><h1 id="events-title">Все события</h1><p>По дате публикации или получения записи</p></div></header>
     <div className="rm-toolbar rm-periods">
       <div className="rm-inline" aria-label="Период">
-        {periods.map(([value, name]) => <button key={value} type="button" className="rm-secondary" aria-pressed={!range && days === value}
+        {(mode === 'mixed' ? [[0, 'За всё время'] as const, ...periods] : periods).map(([value, name]) => <button key={value} type="button" className="rm-secondary" aria-pressed={!range && days === value}
           onClick={() => { setRange(null); setDays(value) }}>{name}</button>)}
-        <DateRangePicker value={range} fallback={{ from: dayKey(new Date(presetStart)), to: today }} today={today} onApply={setRange} />
+        <DateRangePicker value={range} fallback={{ from: dayKey(new Date(presetStart ?? periodStart(120, today))), to: today }} today={today} onApply={setRange} />
       </div>
       <div className="rm-inline">
         {range && <span className="rm-meta">{rangeLabel(range)}</span>}

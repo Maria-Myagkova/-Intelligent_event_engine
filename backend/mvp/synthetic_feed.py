@@ -1,5 +1,6 @@
 """Project archived observations into ordinary radar cards without modifying the live store."""
 
+from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import lru_cache
@@ -86,7 +87,7 @@ class SyntheticFeed:
             return None
         return self.event(row, column)
 
-    def page(self, *, lane, event_type, signals, since, until, query, offset, limit):
+    def select(self, *, lane, event_type, signals, since, until, query):
         import numpy as np
 
         selected = np.ones(len(self.days), dtype=bool)
@@ -95,7 +96,7 @@ class SyntheticFeed:
         elif lane == 'review':
             selected &= ~self.confirmed
         elif lane:
-            return {'items': [], 'total': 0}
+            return np.array([], dtype=int)
         if signals:
             selected &= self.actionable
         if since:
@@ -109,11 +110,64 @@ class SyntheticFeed:
             term = query.strip().upper()
             matching_companies = np.char.find(self.dataset.panel.company, term) >= 0
             selected &= matching_companies[self.companies]
-        matching = np.flatnonzero(selected)
+        return np.flatnonzero(selected)
+
+    def page(self, *, offset, limit, **filters):
+        matching = self.select(**filters)
         return {
             'items': [self.event(self.companies[i], self.triggers[i]) for i in matching[offset:offset + limit]],
             'total': len(matching),
         }
+
+
+def combined_card(row):
+    """Use neutral display labels while preserving the original provenance and company ID."""
+    if not row.get('synthetic_company_id'):
+        return row
+    row['source']['name'] = 'Архив наблюдений'
+    row['description'] = f'{row["title"]}. Запись из архива наблюдений по компании {row["subject"]}.'
+    row['display_facts'][0]['label'] = 'Дата среза'
+    row['display_facts'][1]['label'] = 'Дата наблюдения'
+    row['display_facts'] = row['display_facts'][:2]
+    if row['review_reasons']:
+        row['review_reasons'] = ['Наблюдение требует проверки.']
+    if row['action'] and not row['action']['products']:
+        row['action']['why'] = 'В архиве сохранено наблюдение по этому триггеру.'
+        next_step = row['action']['rule']['product'] + ' и сверить исходное наблюдение.'
+        row['action']['next'] = row['action']['rule']['checks'] = next_step
+    return row
+
+
+def combined_page(feed, entries, *, lane, event_type, signals, since, until, query, offset, limit):
+    import numpy as np
+
+    filters = dict(lane=lane, event_type=event_type, signals=signals, since=since, until=until, query=query)
+    matches = feed.select(**filters) if feed else np.array([], dtype=int)
+    start = day_bound(since) if since else 0
+    stop = day_bound(until) if until else float('inf')
+    term = query.strip().casefold()
+    real = []
+    for row in entries:
+        day = day_bound(row['source']['published_at'] or row['observed_at'])
+        if start <= day < stop and (term in row['subject'].casefold() or term in (row['inn'] or '')):
+            real.append((day, row))
+    real.sort(key=lambda item: item[0], reverse=True)
+    total = len(matches) + len(real)
+    # Reserve the real rows' positions in the combined order. Only render the requested page.
+    positions = [
+        int(index) + i for i, index in enumerate(
+            np.searchsorted(-feed.days[matches] if feed else [], [-day for day, _ in real], side='right')
+        )
+    ]
+    items = []
+    for position in range(offset, min(offset + limit, total)):
+        real_index = bisect_left(positions, position)
+        if real_index < len(positions) and positions[real_index] == position:
+            items.append(real[real_index][1])
+        elif feed:
+            i = matches[position - real_index]
+            items.append(combined_card(feed.event(feed.companies[i], feed.triggers[i])))
+    return {'items': items, 'total': total}
 
 
 def day_bound(value):

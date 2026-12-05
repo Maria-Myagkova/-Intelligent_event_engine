@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { Badge } from './Radar'
-import { radarLink } from './radarData'
-import { formatStamp } from './radarData'
+import { formatStamp, radarLink } from './radarData'
+import type { DataMode } from './radarData'
 
 type Notification = {
   id: number; event_id: string; event: string; company: string; signal: string
@@ -19,7 +19,7 @@ const statuses: Record<string, string> = {
   ok: 'Работает', partial: 'Ограниченный охват', error: 'Ошибка', waiting: 'Ожидает проверки',
 }
 
-export function Activity() {
+export function Activity({ mode }: { mode: DataMode }) {
   const [inbox, setInbox] = useState<Inbox>({ items: [], unread: 0 })
   const [sources, setSources] = useState<Sources | null>(null)
   const [problem, setProblem] = useState('')
@@ -84,7 +84,7 @@ export function Activity() {
         <summary>Уведомления {inbox.unread > 0 && <Badge tone="warm">{inbox.unread} новых</Badge>}</summary>
         {!inbox.items.length && <p className="rm-meta">После очередной проверки здесь появятся новые события, рекомендации и риски.</p>}
         {inbox.unread > 0 && <button className="rm-secondary" type="button" onClick={() => void markRead()}>Прочитать все</button>}
-        {inbox.items.map(item => <a className="rm-inbox-item" href={radarLink(item.kind === 'event' ? 'events' : 'signals', item.event_id)} key={item.id}>
+        {inbox.items.map(item => <a className="rm-inbox-item" href={radarLink(item.kind === 'event' ? 'events' : 'signals', item.event_id, mode)} key={item.id}>
           <strong>{item.company} · {item.event}</strong>
           <span>{item.signal}</span>
           <span className="rm-meta">{formatStamp(item.created_at)} · ИНН {item.inn}{item.read_at ? '' : ' · Новое'}</span>

@@ -56,6 +56,7 @@ def test_synthetic_snapshots_are_filtered_and_stay_out_of_the_live_feed(tmp_path
 def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, monkeypatch):
     import numpy as np
     from backend.mvp import main
+    from backend.mvp.domain import Company, Event
     from backend.mvp.synthetic_feed import SyntheticFeed
 
     company = 'SYN-PSB-000001'
@@ -91,3 +92,19 @@ def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, 
         assert client.get(f'{path}/{row["id"]}').status_code == 404
         assert client.get(f'{path}/{row["id"]}', params=query).json() == row
         assert client.get('/api/v1/radar/notifications').json()['unread'] == 0
+
+        real_company = Company('7707083893', 'Компания пилота', '', (), '', '', True)
+        entry = Event('pilot-one', 'other_business_event', 'Событие пилота', 'Срез пилота', 'Источник пилота',
+                      'https://example.test/record', '2026-12-01', company=real_company)
+        client.app.state.store.add(entry, notify=False)
+        mixed = {'mode': 'mixed', 'limit': 1}
+        first = client.get(path, params=mixed).json()
+        assert first['total'] == 3 and first['items'][0]['id'] == 'pilot-one'
+        next_page = client.get(path, params={**mixed, 'offset': 1}).json()
+        archived = next_page['items'][0]
+        assert archived['id'] == row['id']
+        assert archived['source']['name'] == 'Архив наблюдений'
+        assert archived['provenance'] == 'synthetic_dataset'
+        assert client.get(f'{path}/{row["id"]}', params={'mode': 'mixed'}).json() == archived
+        assert client.get(path, params={**mixed, 'query': 'пилота'}).json()['total'] == 1
+        assert client.get(path).json()['total'] == 1

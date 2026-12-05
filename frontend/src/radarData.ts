@@ -1,7 +1,7 @@
 import { api } from './api'
 
 export type Lane = 'ready' | 'review' | 'market'
-export type DataMode = 'real' | 'synthetic'
+export type DataMode = 'real' | 'synthetic' | 'mixed'
 export type Proof = {
   quote: string
   url?: string | null
@@ -132,11 +132,11 @@ export function activityDate(event: EventCard): string {
 export type Page = { items: EventCard[]; next: number | null; total?: number }
 type ApiPage<T> = { items: T[]; total: number }
 export type Stream = (offset: number, signal: AbortSignal) => Promise<Page>
-type EventWindow = { since: string; until?: string }
+type EventWindow = { since?: string; until?: string }
 const pageSize = 30
 
 function windowedStream(window: EventWindow, load: (offset: number, signal: AbortSignal) => Promise<ApiPage<EventCard>>): Stream {
-  const since = Date.parse(window.since)
+  const since = window.since ? Date.parse(window.since) : -Infinity
   const until = window.until ? Date.parse(window.until) : Infinity
 
   return async (start, signal) => {
@@ -166,9 +166,9 @@ export function radarStream(lane: Lane | null, window: EventWindow, signals = fa
     const params = new URLSearchParams({ offset: String(offset), limit: String(pageSize) })
     if (lane) params.set('lane', lane)
     if (signals) params.set('signals', 'true')
-    if (mode === 'synthetic') {
+    if (mode !== 'real') {
       params.set('mode', mode)
-      params.set('since', window.since)
+      if (window.since) params.set('since', window.since)
       if (window.until) params.set('until', window.until)
       if (query) params.set('query', query)
     }
@@ -182,7 +182,7 @@ export function radarStream(lane: Lane | null, window: EventWindow, signals = fa
 }
 
 export function loadEvent(id: string, signal: AbortSignal, mode: DataMode = 'real'): Promise<EventCard> {
-  const params = mode === 'synthetic' ? '?mode=synthetic' : ''
+  const params = mode === 'real' ? '' : `?mode=${mode}`
   return api<EventCard>(`/api/v1/radar/events/${encodeURIComponent(id)}${params}`, { signal })
 }
 

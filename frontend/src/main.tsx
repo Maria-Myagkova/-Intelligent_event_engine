@@ -24,7 +24,7 @@ function readRoute(): Route {
   const [path, search] = window.location.hash.slice(1).split('?')
   const [section, id] = path.split('/')
   const requestedMode = new URLSearchParams(search).get('mode') ?? new URLSearchParams(window.location.search).get('mode')
-  const mode = requestedMode === 'synthetic' ? 'synthetic' : 'real'
+  const mode = requestedMode === 'synthetic' || requestedMode === 'real' ? requestedMode : 'mixed'
   if (section === 'signals' || section === 'events' || section === 'scoring') {
     try {
       return { section, mode, id: id && decodeURIComponent(id) }
@@ -108,17 +108,9 @@ function App() {
         {Object.entries(navigation).map(([section, label]) => <a key={section} href={radarLink(section, undefined, route.mode)}
           aria-current={route.section === section ? 'page' : undefined}>{label}</a>)}
       </nav>
-      <div className="rm-inline" aria-label="Режим данных">
-        <a className={route.mode === 'real' ? 'rm-primary' : 'rm-secondary'}
-          aria-current={route.mode === 'real' ? 'true' : undefined}
-          href={radarLink(route.section, undefined, 'real')}>Данные пилота</a>
-        <a className={route.mode === 'synthetic' ? 'rm-primary' : 'rm-secondary'}
-          aria-current={route.mode === 'synthetic' ? 'true' : undefined}
-          href={radarLink(route.section, undefined, 'synthetic')}>Синтетика</a>
-      </div>
     </header>
     <main className="rm-main">
-      {route.mode === 'real' ? <Activity /> : <p className="rm-meta rm-mode-note" role="status">
+      {route.mode !== 'synthetic' ? <Activity mode={route.mode} /> : <p className="rm-meta rm-mode-note" role="status">
         Синтетика · учебный режим{syntheticDay && ` · срез на ${formatDay(syntheticDay)}`}
       </p>}
       {route.mode === 'synthetic' && modeError && <p role="alert">{modeError}</p>}
@@ -136,8 +128,8 @@ function App() {
       )}
       {route.section === 'catalog' && <Catalog />}
       {route.section === 'scoring' && <Scoring key={`${route.mode}:${route.id ?? ''}`}
-        requestedInn={route.mode === 'real' ? route.id : undefined}
-        requestedCompanyId={route.mode === 'synthetic' ? route.id : undefined} />}
+        requestedInn={route.id?.startsWith('SYN-PSB-') ? undefined : route.id}
+        requestedCompanyId={route.id?.startsWith('SYN-PSB-') ? route.id : undefined} />}
     </main>
   </div>
 }
