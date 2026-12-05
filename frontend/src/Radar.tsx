@@ -5,30 +5,27 @@ import type { DateRange } from './DateRangePicker'
 import { sourceUrl } from './api'
 import {
   actionFor, activityDate, dayAfter, dayKey, eventLabels, formatDay, formatStamp, laneLabels,
-  periodStart, radarStream,
+  periodStart, radarLink, radarStream,
 } from './radarData'
-import type { EventCard, ManagerAction, Stream } from './radarData'
+import type { DataMode, EventCard, ManagerAction, Stream } from './radarData'
 import { triggerCatalog } from './triggerCatalog'
 
 export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' | 'risk' | 'ok' }) {
   return <span className="rm-pill" data-tone={tone}>{children}</span>
 }
 
-export function eventLink(section: 'signals' | 'events', id: string) {
-  return `#${section}/${encodeURIComponent(id)}`
-}
-
 const byLatest = (first: EventCard, second: EventCard) => Date.parse(activityDate(second)) - Date.parse(activityDate(first))
-const eventName = (event: EventCard) => eventLabels[event.event_type] ?? event.title
+const eventName = (event: EventCard) => event.synthetic_company_id ? event.title : eventLabels[event.event_type] ?? event.title
 
 type FeedState = {
   items: EventCard[]
   offsets: (number | null)[]
   pending: boolean
   failed: boolean
+  total?: number
 }
 
-function useFeed(streams: Stream[]) {
+function useFeed(streams: Stream[], live = true) {
   const [state, setState] = useState<FeedState>({ items: [], offsets: [], pending: true, failed: false })
   const request = useRef<AbortController | null>(null)
 
@@ -41,6 +38,7 @@ function useFeed(streams: Stream[]) {
       offsets,
       pending: true,
       failed: false,
+      total: reset ? undefined : current.total,
     }))
 
     const results = await Promise.allSettled(streams.map((stream, index) => {
@@ -56,8 +54,10 @@ function useFeed(streams: Stream[]) {
         result.value?.items.forEach(item => byId.set(item.id, item))
         return result.value?.next ?? null
       })
+      const first = results[0]
       return {
         items: Array.from(byId.values()).sort(byLatest),
+        total: first?.status === 'fulfilled' ? first.value?.total : current.total,
         offsets: next,
         pending: false,
         failed: results.some(result => result.status === 'rejected'),
@@ -68,9 +68,9 @@ function useFeed(streams: Stream[]) {
   const refresh = useCallback(() => fetchPages(streams.map(() => 0), true), [fetchPages, streams])
   useEffect(() => {
     void refresh()
-    const timer = window.setInterval(() => void fetchPages(streams.map(() => 0), false, true), 20_000)
+    const timer = live ? window.setInterval(() => void fetchPages(streams.map(() => 0), false, true), 20_000) : undefined
     return () => { window.clearInterval(timer); request.current?.abort() }
-  }, [refresh, fetchPages, streams])
+  }, [refresh, fetchPages, streams, live])
 
   return {
     ...state,
@@ -98,15 +98,16 @@ type Quick = 'all' | 'today' | 'offer' | 'risk'
 type Signal = { event: EventCard; action: ManagerAction }
 const quickLabels = { today: 'В работу сегодня', offer: 'Предложения', risk: 'Проверить риски' } as const
 
-export function Signals({ work, today }: { work: Set<string>; today: string }) {
+export function Signals({ work, today, mode }: { work: Set<string>; today: string; mode: DataMode }) {
   const [quick, setQuick] = useState<Quick>('all')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
+  const sourceQuery = mode === 'synthetic' ? query.trim() : ''
   const streams = useMemo(() => {
     const since = periodStart(121, today)
-    return [radarStream('ready', { since }, true)]
-  }, [today])
-  const feed = useFeed(streams)
+    return [radarStream('ready', { since }, true, mode, sourceQuery)]
+  }, [today, mode, sourceQuery])
+  const feed = useFeed(streams, mode === 'real')
   const signals = feed.items.flatMap<Signal>(event => {
     const action = actionFor(event)
     return action ? [{ event, action }] : []
@@ -137,9 +138,12 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
     </div>
     <section className="rm-panel" aria-label="Очередь менеджера">
       <div className="rm-toolbar">
-        <div className="rm-inline"><h2>Очередь менеджера</h2><span className="rm-count" aria-live="polite">{visible.length}</span></div>
+        <div className="rm-inline"><h2>Очередь менеджера</h2><span className="rm-count" aria-live="polite">
+          {visible.length}{feed.total !== undefined && quick === 'all' && !status ? ` из ${feed.total.toLocaleString('ru-RU')}` : ''}
+        </span></div>
         <div className="rm-inline rm-queue-controls">
-          <input type="search" value={query} aria-label="Компания или ИНН" placeholder="Компания или ИНН"
+          <input type="search" value={query} aria-label="Найти компанию" maxLength={80}
+            placeholder={mode === 'synthetic' ? 'ID компании' : 'Компания или ИНН'}
             onChange={event => setQuery(event.target.value)} />
           <span className="rm-status-picker">
             <select value={status} aria-label="Статус работы" onChange={event => setStatus(event.target.value)}>
@@ -153,7 +157,7 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
         <span>Компания и событие</span><span>Следующее действие</span><span>Важность и срок</span><span />
       </div>}
       {visible.map(({ event, action }) => (
-        <a key={event.id} href={eventLink('signals', event.id)} className="rm-signal rm-grid" data-urgent={action.urgent}>
+        <a key={event.id} href={radarLink('signals', event.id, mode)} className="rm-signal rm-grid" data-urgent={action.urgent}>
           <span className="rm-stack"><strong>{event.subject}</strong><span className="rm-meta">{eventName(event)}</span></span>
           <span className="rm-stack"><strong>{action.rule.product}</strong><span className="rm-pills">
             <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
@@ -168,7 +172,7 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
       <FeedFooter feed={feed} empty={!visible.length && <div className="rm-empty">
         {term || status || quick !== 'all'
           ? 'По выбранным условиям сигналов нет.'
-          : <><h3>Подтверждённых сигналов пока нет</h3><p>Записи закупок и события на проверке доступны в <a href="#events">ленте событий</a>.</p></>}
+          : <><h3>Подтверждённых сигналов пока нет</h3><p>Записи закупок и события на проверке доступны в <a href={radarLink('events', undefined, mode)}>ленте событий</a>.</p></>}
       </div>} />
     </section>
   </section>
@@ -176,7 +180,7 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
 
 const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней'], [120, 'За 120 дней']] as const
 
-export function Events({ today }: { today: string }) {
+export function Events({ today, mode }: { today: string; mode: DataMode }) {
   const [days, setDays] = useState<number>(120)
   const [range, setRange] = useState<DateRange | null>(null)
   const presetStart = periodStart(days, today)
@@ -184,9 +188,9 @@ export function Events({ today }: { today: string }) {
   const until = dayAfter(range?.to ?? today)
   const streams = useMemo(() => {
     const bounds = { since, until }
-    return [radarStream(null, bounds)]
-  }, [since, until])
-  const feed = useFeed(streams)
+    return [radarStream(null, bounds, false, mode)]
+  }, [since, until, mode])
+  const feed = useFeed(streams, mode === 'real')
   const groups = new Map<string, EventCard[]>()
   for (const event of feed.items) {
     const date = new Date(activityDate(event))
@@ -206,7 +210,7 @@ export function Events({ today }: { today: string }) {
       </div>
       <div className="rm-inline">
         {range && <span className="rm-meta">{rangeLabel(range)}</span>}
-        <span className="rm-meta" aria-live="polite">Показано {feed.items.length}</span>
+        <span className="rm-meta" aria-live="polite">Показано {feed.items.length}{feed.total !== undefined ? ` из ${feed.total.toLocaleString('ru-RU')}` : ''}</span>
         <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить ленту</button>
       </div>
     </div>
@@ -215,7 +219,7 @@ export function Events({ today }: { today: string }) {
         <h2 className="rm-day">{day ? formatDay(day) : 'Дата отсутствует'}</h2>
         {events.map(event => {
           const action = actionFor(event)
-          return <a key={event.id} href={eventLink('events', event.id)} className="rm-event">
+          return <a key={event.id} href={radarLink('events', event.id, mode)} className="rm-event">
             <span className="rm-stack"><strong>{eventName(event)}</strong>
               <span className="rm-meta">{event.subject} · {event.source.name} · {formatStamp(activityDate(event))}</span></span>
             <span className="rm-pills">{action

@@ -16,7 +16,7 @@ type Result = {
   reason: string
 }
 
-export function Scoring({ requestedInn = '' }: { requestedInn?: string }) {
+export function Scoring({ requestedInn = '', requestedCompanyId = '' }: { requestedInn?: string; requestedCompanyId?: string }) {
   const [coverage, setCoverage] = useState<Coverage>()
   const [demos, setDemos] = useState<Demo[]>([])
   const [mode, setMode] = useState<'real' | 'demo' | 'dataset'>(requestedInn ? 'real' : 'dataset')
@@ -80,7 +80,7 @@ export function Scoring({ requestedInn = '' }: { requestedInn?: string }) {
         <button type="button" className={mode === 'demo' ? 'rm-primary' : 'rm-secondary'}
           aria-pressed={mode === 'demo'} onClick={() => setMode('demo')}>Синтетическое демо</button>
       </div>
-      {mode === 'dataset' ? <SyntheticDataset /> : mode === 'real' ? <>
+      {mode === 'dataset' ? <SyntheticDataset requestedCompanyId={requestedCompanyId} /> : mode === 'real' ? <>
         {coverage && <p className="rm-meta">На {formatDay(coverage.as_of)} сопоставлены
           {' '}{coverage.mapped_triggers.length} из {coverage.catalog_size} типов триггеров.
           {' '}Есть подходящие наблюдения по {coveredCompanies} из {coverage.companies.length} компаний.</p>}

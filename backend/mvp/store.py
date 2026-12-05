@@ -23,11 +23,11 @@ def visible_facts(data):
     return [{"label": k, "value": v} for k, v in data.items()
             if k[:1].isupper() and v is not None and v != ""]
 
-def card(event, observed, current):
+def card(event, observed, current, *, today=None):
     if event.company and event.company.inn in current:
         event = replace(event, company=current[event.company.inn])
     company = event.company
-    action = recommend(event)
+    action = recommend(event, today=today)
     ready = bool(company and company.active and event.stage != "review")
     lane = "market" if event.scope == "market" else "ready" if ready else "review"
     reasons = list(event.notes)

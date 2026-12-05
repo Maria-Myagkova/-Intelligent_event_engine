@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { sourceUrl } from './api'
-import { Badge, eventLink } from './Radar'
-import { actionFor, eventLabels, formatDay, formatStamp, laneLabels, loadEvent } from './radarData'
-import type { EventCard, ManagerAction, Proof } from './radarData'
+import { Badge } from './Radar'
+import { actionFor, eventLabels, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
+import type { DataMode, EventCard, ManagerAction, Proof } from './radarData'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
   const href = sourceUrl(url)
@@ -26,8 +26,9 @@ function ShareDialog({ event, action, section }: {
   const summaryField = useRef<HTMLTextAreaElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
-  const link = new URL(eventLink(section, event.id), window.location.href).href
+  const link = new URL(radarLink(section, event.id, event.synthetic_company_id ? 'synthetic' : 'real'), window.location.href).href
   const note = [
+    event.synthetic_company_id && `Синтетика · ${event.synthetic_company_id}`,
     `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
     eventLabels[event.event_type] ?? 'Событие компании',
     action && `${action.rule.product}. ${action.next}\n${action.importance} важность. ${action.urgency}.\n${action.rule.id} — ${action.rule.name}`,
@@ -120,27 +121,28 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
   </section>
 }
 
-export function EventDetail({ id, section, active, toggle }: {
+export function EventDetail({ id, section, mode, active, toggle }: {
   id: string
   section: 'signals' | 'events'
+  mode: DataMode
   active: boolean
   toggle: () => void
 }) {
   const [event, setEvent] = useState<EventCard | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const back = <a className="rm-back" href={`#${section}`}>← {section === 'events' ? 'Ко всем событиям' : 'К сигналам'}</a>
+  const back = <a className="rm-back" href={radarLink(section, undefined, mode)}>← {section === 'events' ? 'Ко всем событиям' : 'К сигналам'}</a>
 
   useEffect(() => {
     const request = new AbortController()
     setError('')
-    void loadEvent(id, request.signal).then(result => {
+    void loadEvent(id, request.signal, mode).then(result => {
       if (!request.signal.aborted) setEvent(result)
     }).catch(error => {
       if (!request.signal.aborted) setError(error instanceof Error ? error.message : 'Не удалось открыть карточку')
     })
     return () => request.abort()
-  }, [id, attempt])
+  }, [id, mode, attempt])
 
   if (!event) return <section className="rm-case">
     {back}
@@ -160,6 +162,7 @@ export function EventDetail({ id, section, active, toggle }: {
     {back}
     <header className="rm-title rm-case-title">
       <div className="rm-pills">
+        {event.synthetic_company_id && <Badge tone="warm">Синтетика</Badge>}
         {action ? <>
           <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
           <Badge tone={action.urgent ? 'warm' : undefined}>{action.urgency}</Badge>
@@ -192,7 +195,8 @@ export function EventDetail({ id, section, active, toggle }: {
         {action && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'} onClick={toggle}>
           {active ? 'Вернуть в новые' : 'Взять в работу'}
         </button>}
-        {event.inn && <a className="rm-secondary" href={`#scoring/${encodeURIComponent(event.inn)}`}>Скоринг компании</a>}
+        {(event.inn || event.synthetic_company_id) && <a className="rm-secondary"
+          href={radarLink('scoring', event.synthetic_company_id ?? event.inn ?? undefined, mode)}>Скоринг компании</a>}
         <ShareDialog event={event} action={action} section={section} />
       </div>
     </section>

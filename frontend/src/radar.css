@@ -522,3 +522,4 @@
 .rm-synthetic-table { width: 100%; border-collapse: collapse; text-align: left; }
 .rm-synthetic-table th, .rm-synthetic-table td { padding: .5rem; border-bottom: 1px solid #dfe5ec; }
 .rm-synthetic-table button, .rm-synthetic-table th { white-space: nowrap; }
+#radar-manager .rm-mode-note {margin:0 0 16px}

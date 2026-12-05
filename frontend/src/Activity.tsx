@@ -1,7 +1,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
-import { Badge, eventLink } from './Radar'
+import { Badge } from './Radar'
+import { radarLink } from './radarData'
 import { formatStamp } from './radarData'
 
 type Notification = {
@@ -83,7 +84,7 @@ export function Activity() {
         <summary>Уведомления {inbox.unread > 0 && <Badge tone="warm">{inbox.unread} новых</Badge>}</summary>
         {!inbox.items.length && <p className="rm-meta">После очередной проверки здесь появятся новые события, рекомендации и риски.</p>}
         {inbox.unread > 0 && <button className="rm-secondary" type="button" onClick={() => void markRead()}>Прочитать все</button>}
-        {inbox.items.map(item => <a className="rm-inbox-item" href={eventLink(item.kind === 'event' ? 'events' : 'signals', item.event_id)} key={item.id}>
+        {inbox.items.map(item => <a className="rm-inbox-item" href={radarLink(item.kind === 'event' ? 'events' : 'signals', item.event_id)} key={item.id}>
           <strong>{item.company} · {item.event}</strong>
           <span>{item.signal}</span>
           <span className="rm-meta">{formatStamp(item.created_at)} · ИНН {item.inn}{item.read_at ? '' : ' · Новое'}</span>

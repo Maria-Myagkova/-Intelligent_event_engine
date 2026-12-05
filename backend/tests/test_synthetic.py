@@ -51,3 +51,43 @@ def test_synthetic_snapshots_are_filtered_and_stay_out_of_the_live_feed(tmp_path
         assert company['priority']['opportunity']['score_1_100'] == 80
         assert client.get('/api/v1/radar/events').json()['total'] == 0
         assert client.get('/api/v1/radar/notifications').json()['unread'] == 0
+
+
+def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, monkeypatch):
+    import numpy as np
+    from backend.mvp import main
+    from backend.mvp.synthetic_feed import SyntheticFeed
+
+    company = 'SYN-PSB-000001'
+    cutoff = date(2026, 12, 1)
+    panel = SimpleNamespace(
+        company=np.array([company]), cutoff=np.array([cutoff.toordinal()]), split=np.array([0]),
+        age=np.array([[1, 2]]), quality=np.array([[.9, .4]]), origin=np.array([[1, 2]]),
+    )
+    dataset = synthetic.Dataset(panel, {company: 0}, ('test',), (), (), ('T052', 'T113'), {})
+    feed = SyntheticFeed(
+        dataset, [SimpleNamespace(id='T052', name='Подписан профильный контракт', route='opportunity'),
+                  SimpleNamespace(id='T113', name='Испытание прототипа', route='opportunity')],
+        np.array([0, 0]), np.array([0, 1]), np.array([cutoff.toordinal() - 1, cutoff.toordinal() - 2]),
+        np.array([True, False]), np.array([True, False]), cutoff,
+    )
+    monkeypatch.setenv('RADAR_SCORING_DIR', str(tmp_path))
+    monkeypatch.setattr(main, 'synthetic_feed', lambda directory: feed)
+
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        path = '/api/v1/radar/events'
+        query = {'mode': 'synthetic'}
+        assert client.get(path).json()['total'] == 0
+        assert client.get('/api/v1/radar/synthetic/clock').json()['as_of'] == '2026-12-01'
+        data = client.get(path, params={**query, 'limit': 1}).json()
+        assert data['total'] == 2 and len(data['items']) == 1
+        assert client.get(path, params={**query, 'offset': 1}).json()['items'][0]['lane'] == 'review'
+        assert client.get(path, params={**query, 'signals': True}).json()['total'] == 1
+        assert client.get(path, params={**query, 'query': '7707083893'}).json()['total'] == 0
+        assert client.get(path, params={**query, 'since': '2026-11-29T21:00:00Z'}).json()['total'] == 1
+        row = data['items'][0]
+        assert row['synthetic_company_id'] == company and row['inn'] is None
+        assert row['action']['products'][0]['id'] == 'contract'
+        assert client.get(f'{path}/{row["id"]}').status_code == 404
+        assert client.get(f'{path}/{row["id"]}', params=query).json() == row
+        assert client.get('/api/v1/radar/notifications').json()['unread'] == 0

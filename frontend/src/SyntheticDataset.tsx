@@ -98,13 +98,13 @@ function SnapshotDetail({ company }: { company: Snapshot }) {
   </section>
 }
 
-export function SyntheticDataset() {
+export function SyntheticDataset({ requestedCompanyId = '' }: { requestedCompanyId?: string }) {
   const [page, setPage] = useState<DatasetPage>()
-  const [cohort, setCohort] = useState('test')
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
+  const [cohort, setCohort] = useState(requestedCompanyId ? '' : 'test')
+  const [search, setSearch] = useState(requestedCompanyId)
+  const [query, setQuery] = useState(requestedCompanyId)
   const [offset, setOffset] = useState(0)
-  const [id, setId] = useState('')
+  const [id, setId] = useState(requestedCompanyId)
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [listError, setListError] = useState('')
   const [scoreError, setScoreError] = useState('')

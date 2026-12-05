@@ -4,7 +4,9 @@ import { Catalog, Events, Signals } from './Radar'
 import { EventDetail } from './EventDetail'
 import { Activity } from './Activity'
 import { Scoring } from './Scoring'
-import { dayKey } from './radarData'
+import { dayKey, formatDay, radarLink } from './radarData'
+import type { DataMode } from './radarData'
+import { api } from './api'
 import './style.css'
 import './radar.css'
 
@@ -15,20 +17,23 @@ const navigation = {
   scoring: 'Скоринг',
 }
 type Section = keyof typeof navigation
-type Route = { section: Section; id?: string }
+type Route = { section: Section; id?: string; mode: DataMode }
 const workKey = 'psb-radar.work.v1'
 
 function readRoute(): Route {
-  const [section, id] = window.location.hash.slice(1).split('/')
+  const [path, search] = window.location.hash.slice(1).split('?')
+  const [section, id] = path.split('/')
+  const requestedMode = new URLSearchParams(search).get('mode') ?? new URLSearchParams(window.location.search).get('mode')
+  const mode = requestedMode === 'synthetic' ? 'synthetic' : 'real'
   if (section === 'signals' || section === 'events' || section === 'scoring') {
     try {
-      return { section, id: id && decodeURIComponent(id) }
+      return { section, mode, id: id && decodeURIComponent(id) }
     } catch {
-      return { section }
+      return { section, mode }
     }
   }
-  if (section === 'catalog') return { section }
-  return { section: 'signals' }
+  if (section === 'catalog') return { section, mode }
+  return { section: 'signals', mode }
 }
 
 function storedWork(): Set<string> | null {
@@ -46,6 +51,20 @@ function App() {
   const [work, setWork] = useState(() => storedWork() ?? new Set<string>())
   const [today, setToday] = useState(() => dayKey())
   const [storageAvailable, setStorageAvailable] = useState(true)
+  const [syntheticDay, setSyntheticDay] = useState('')
+  const [modeError, setModeError] = useState('')
+  const displayDay = route.mode === 'synthetic' ? syntheticDay : today
+
+  useEffect(() => {
+    if (route.mode !== 'synthetic') return
+    const controller = new AbortController()
+    const { signal } = controller
+    setModeError('')
+    void api<{ as_of: string }>('/api/v1/radar/synthetic/clock', { signal })
+      .then(data => { if (!signal.aborted) setSyntheticDay(data.as_of) })
+      .catch(error => { if (!signal.aborted) setModeError(error.message) })
+    return () => controller.abort()
+  }, [route.mode])
 
   useEffect(() => {
     function syncRoute() {
@@ -84,28 +103,41 @@ function App() {
 
   return <div id="radar-manager">
     <header className="rm-top">
-      <a className="rm-brand" href="#signals"><span className="rm-mark" aria-hidden="true" />ПСБ Радар</a>
+      <a className="rm-brand" href={radarLink('signals', undefined, route.mode)}><span className="rm-mark" aria-hidden="true" />ПСБ Радар</a>
       <nav aria-label="Разделы">
-        {Object.entries(navigation).map(([section, label]) => <a key={section} href={`#${section}`}
+        {Object.entries(navigation).map(([section, label]) => <a key={section} href={radarLink(section, undefined, route.mode)}
           aria-current={route.section === section ? 'page' : undefined}>{label}</a>)}
       </nav>
-      {route.section === 'signals' && <span className="rm-segment">Робототехника, автоматизация и приборостроение</span>}
+      <div className="rm-inline" aria-label="Режим данных">
+        <a className={route.mode === 'real' ? 'rm-primary' : 'rm-secondary'}
+          aria-current={route.mode === 'real' ? 'true' : undefined}
+          href={radarLink(route.section, undefined, 'real')}>Данные пилота</a>
+        <a className={route.mode === 'synthetic' ? 'rm-primary' : 'rm-secondary'}
+          aria-current={route.mode === 'synthetic' ? 'true' : undefined}
+          href={radarLink(route.section, undefined, 'synthetic')}>Синтетика</a>
+      </div>
     </header>
     <main className="rm-main">
-      <Activity />
+      {route.mode === 'real' ? <Activity /> : <p className="rm-meta rm-mode-note" role="status">
+        Синтетика · учебный режим{syntheticDay && ` · срез на ${formatDay(syntheticDay)}`}
+      </p>}
+      {route.mode === 'synthetic' && modeError && <p role="alert">{modeError}</p>}
+      {!displayDay && !modeError && route.section !== 'scoring' && <p role="status">Загружаем синтетические данные…</p>}
       {!storageAvailable && <p className="rm-storage-status" role="status">Статус работы доступен до закрытия страницы.</p>}
-      {visited.has('signals') && <div hidden={route.section !== 'signals' || Boolean(route.id)}>
-        <Signals work={work} today={today} />
+      {displayDay && visited.has('signals') && <div hidden={route.section !== 'signals' || Boolean(route.id)}>
+        <Signals key={route.mode} work={work} today={displayDay} mode={route.mode} />
       </div>}
-      {visited.has('events') && <div hidden={route.section !== 'events' || Boolean(route.id)}>
-        <Events today={today} />
+      {displayDay && visited.has('events') && <div hidden={route.section !== 'events' || Boolean(route.id)}>
+        <Events key={route.mode} today={displayDay} mode={route.mode} />
       </div>}
       {route.id && (route.section === 'signals' || route.section === 'events') && (
-        <EventDetail key={route.id} id={route.id} section={route.section}
+        <EventDetail key={`${route.mode}:${route.id}`} id={route.id} section={route.section} mode={route.mode}
           active={work.has(route.id)} toggle={() => toggleWork(route.id!)} />
       )}
       {route.section === 'catalog' && <Catalog />}
-      {route.section === 'scoring' && <Scoring key={route.id} requestedInn={route.id} />}
+      {route.section === 'scoring' && <Scoring key={`${route.mode}:${route.id ?? ''}`}
+        requestedInn={route.mode === 'real' ? route.id : undefined}
+        requestedCompanyId={route.mode === 'synthetic' ? route.id : undefined} />}
     </main>
   </div>
 }

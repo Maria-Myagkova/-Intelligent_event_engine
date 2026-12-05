@@ -2,14 +2,16 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import os
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 
 from .ingestion import Collector, Scheduler, add_seeds
-from .priority import router as priority_router
+from .priority import router as priority_router, scoring_directory
 from .store import Store
 from .synthetic import router as synthetic_router
+from .synthetic_feed import synthetic_feed
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,16 +40,29 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
     def health(request: Request):
         return {"ok": True, "live": live, "companies": sum(c.active for c in request.app.state.store.companies().values())}
 
+    @api.get("/api/v1/radar/synthetic/clock")
+    def synthetic_clock():
+        return {"as_of": synthetic_feed(scoring_directory()).as_of}
+
     @api.get("/api/v1/radar/events")
     def events(request: Request, lane: str | None = None, event_type: str | None = None,
-               signals: bool = False, since: str | None = None,
+               signals: bool = False, since: str | None = None, until: str | None = None,
+               mode: Literal["real", "synthetic"] = "real", query: str = Query("", max_length=80),
                limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+        if mode == "synthetic":
+            return synthetic_feed(scoring_directory()).page(
+                lane=lane, event_type=event_type, signals=signals, since=since, until=until,
+                query=query, offset=offset, limit=limit,
+            )
         entries = request.app.state.store.events(lane, event_type, signals, since)
         return {"items": entries[offset:offset + limit], "total": len(entries)}
 
     @api.get("/api/v1/radar/events/{key}")
-    def event(key: str, request: Request):
-        entry = request.app.state.store.event(key)
+    def event(key: str, request: Request, mode: Literal["real", "synthetic"] = "real"):
+        if mode == "synthetic":
+            entry = synthetic_feed(scoring_directory()).detail(key)
+        else:
+            entry = request.app.state.store.event(key)
         if not entry:
             raise HTTPException(404, "Событие не найдено")
         return entry
