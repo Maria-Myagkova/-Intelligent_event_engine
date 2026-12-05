@@ -123,12 +123,18 @@ class Store:
         with self.connection() as db:
             return [dict(r) for r in db.execute("SELECT * FROM sources ORDER BY id")]
 
-    def events(self, lane=None, kind=None, signals=False, since=None):
+    def events(self, lane=None, kind=None, signals=False, since=None, inn=None):
         current = self.companies()
-        sql, args = "SELECT * FROM events", []
+        sql = "SELECT * FROM events"
+        conditions, args = [], []
         if since:
-            sql += " WHERE published >= ?"
+            conditions.append("published >= ?")
             args.append(since)
+        if inn:
+            conditions.append("json_extract(body, '$.company.inn') = ?")
+            args.append(inn)
+        if conditions:
+            sql += " WHERE " + " AND ".join(conditions)
         sql += " ORDER BY published DESC, observed DESC, id ASC"
         with self.connection() as db:
             rows = db.execute(sql, args).fetchall()

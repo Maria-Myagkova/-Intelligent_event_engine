@@ -192,6 +192,7 @@ export function EventDetail({ id, section, active, toggle }: {
         {action && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'} onClick={toggle}>
           {active ? 'Вернуть в новые' : 'Взять в работу'}
         </button>}
+        {event.inn && <a className="rm-secondary" href={`#scoring/${encodeURIComponent(event.inn)}`}>Скоринг компании</a>}
         <ShareDialog event={event} action={action} section={section} />
       </div>
     </section>

@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 
 from .ingestion import Collector, Scheduler, add_seeds
+from .priority import router as priority_router
 from .store import Store
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +72,8 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
         if not request.app.state.scheduler.refresh():
             raise HTTPException(409, "Автоматический сбор выключен")
         return {"queued": True}
+
+    api.include_router(priority_router)
 
     dist = Path(frontend) if frontend else ROOT / "frontend" / "dist"
     if dist.is_dir():

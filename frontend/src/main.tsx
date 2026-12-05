@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Catalog, Events, Signals } from './Radar'
 import { EventDetail } from './EventDetail'
 import { Activity } from './Activity'
+import { Scoring } from './Scoring'
 import { dayKey } from './radarData'
 import './style.css'
 import './radar.css'
@@ -11,6 +12,7 @@ const navigation = {
   signals: 'Сигналы',
   events: 'Все события',
   catalog: 'Каталог триггеров',
+  scoring: 'Скоринг',
 }
 type Section = keyof typeof navigation
 type Route = { section: Section; id?: string }
@@ -18,7 +20,7 @@ const workKey = 'psb-radar.work.v1'
 
 function readRoute(): Route {
   const [section, id] = window.location.hash.slice(1).split('/')
-  if (section === 'signals' || section === 'events') {
+  if (section === 'signals' || section === 'events' || section === 'scoring') {
     try {
       return { section, id: id && decodeURIComponent(id) }
     } catch {
@@ -103,6 +105,7 @@ function App() {
           active={work.has(route.id)} toggle={() => toggleWork(route.id!)} />
       )}
       {route.section === 'catalog' && <Catalog />}
+      {route.section === 'scoring' && <Scoring key={route.id} requestedInn={route.id} />}
     </main>
   </div>
 }

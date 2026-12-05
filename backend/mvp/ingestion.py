@@ -13,7 +13,7 @@ import httpx
 from .domain import Event, MSK, iso_day, signature
 from .sources import (
     BY_INN, MATERIALS, NEWS_SOURCES, PROGRAMS, RSS_SOURCES, TENDERS, article_record,
-    contract_events, date_in_text, debt_changes, debt_elements, debt_release, discover_articles, live_profile, news_event,
+    contract_events, date_in_text, debt_appearances, debt_changes, debt_elements, debt_release, discover_articles, live_profile, news_event,
     read_debt, read_support, rss_records, seed_companies, support_events,
 )
 
@@ -38,8 +38,15 @@ def add_seeds(store):
     for row in fixtures["support"]:
         if row["inn"] in current:
             seed_events.extend(choose_support(support_events(row["records"], current[row["inn"]])))
-    for row in fixtures["debt"]:
-        seed_events.extend(debt_elements(row["matches"], current, row["source_url"]))
+    previous_release = None
+    previous_debt = []
+    for row in sorted(fixtures["debt"], key=lambda release: release.get("source_as_of", "")):
+        records = list(debt_elements(row["matches"], current, row["source_url"]))
+        seed_events.extend(records)
+        if previous_release:
+            seed_events.extend(debt_changes(previous_debt, records))
+            seed_events.extend(debt_appearances(previous_release, row, records))
+        previous_release, previous_debt = row, records
     seed_events.extend(contract_events(fixtures["procurement"], current))
     for event in seed_events:
         event.baseline = True

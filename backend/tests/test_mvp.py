@@ -28,7 +28,11 @@ def test_real_evidence_and_ranking(tmp_path):
         assert cases["expansion"]["action"] is None
         assert cases["product_registry"]["lane"] == "review"
         assert cases["contract_signed"]["action"] is None
-        debt = cases["tax_debt"]
+        debt = next(event for event in events
+                    if event["event_type"] == "tax_debt" and event["inn"] == "6311185330")
+        appearance = cases["tax_debt_appeared"]
+        assert appearance["inn"] == debt["inn"]
+        assert len(appearance["evidence"]) == 2
         assert debt["period"] == "2026-11-01"
         assert debt["inn"] == "6311185330"
         assert "2 190 308,08" in debt["description"]

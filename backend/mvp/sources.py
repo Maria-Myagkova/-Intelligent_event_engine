@@ -159,6 +159,31 @@ def debt_changes(previous, current):
             evidence=other.evidence + event.evidence, notes=list(event.notes),
         )
 
+def debt_appearances(previous, current, events):
+    previous_date = previous.get("source_as_of")
+    current_date = current.get("source_as_of")
+    if (not previous_date or not current_date or previous_date >= current_date
+            or not previous.get("xml_files") or not current.get("xml_files")):
+        return
+    previous_inns = {row["inn"] for row in previous["matches"]}
+    covered = set(previous.get("scanned_inns", ())) & set(current.get("scanned_inns", ()))
+    for event in events:
+        if (event.company.inn not in covered or event.company.inn in previous_inns
+                or event.occurred != current_date or event.published != current.get("published_at")):
+            continue
+        yield Event(
+            f"debt-appeared:{event.company.inn}:{current_date}", "tax_debt_appeared",
+            "Задолженность появилась в публикации ФНС",
+            "ИНН найден в новом выпуске. В предыдущем полном выпуске запись по этому ИНН не найдена.",
+            event.source, event.url, event.published, event.occurred, company=event.company,
+            facts={"Предыдущий срез": previous_date,
+                   "Сумма на дату среза": event.facts["Сумма на дату среза"]},
+            evidence=event.evidence + [{"quote": f"Предыдущий выпуск на {previous_date} проверен по ИНН",
+                                        "url": previous["source_url"]}],
+            notes=["Дата первого появления в выпуске не устанавливает дату возникновения долга."],
+        )
+
+
 def extract_debt(archive, companies):
     matches = []
     with ZipFile(archive) as zipped:

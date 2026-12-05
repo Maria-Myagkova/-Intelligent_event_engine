@@ -74,6 +74,7 @@ export const eventLabels: Record<string, string> = {
   vacancy_observed: 'Опубликована вакансия',
   business_activity_notice: 'Подано уведомление о начале деятельности',
   tax_debt: 'Налоговая задолженность',
+  tax_debt_appeared: 'Долг появился в публикации ФНС',
   business_expansion: 'Расширение бизнеса',
   funding_raised: 'Привлечено финансирование',
   support_program: 'Программа поддержки',
