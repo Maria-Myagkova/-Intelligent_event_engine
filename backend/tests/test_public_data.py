@@ -32,16 +32,40 @@ def test_case_without_identified_company_remains_context():
 
 
 def test_missing_debt_record_does_not_become_a_zero_balance():
+    debt_page = 'https://www.nalog.gov.ru/opendata/7707329152-debtam/'
+    releases_base = 'https://file.nalog.ru/opendata/7707329152-debtam/'
     releases = [
         {'source_as_of': '2026-10-01', 'published_at': '2026-10-25', 'xml_files': 2,
-         'source_url': 'https://example.org/October', 'scanned_inns': ['1', '2'], 'observed_inns': ['1']},
+         'source_url': releases_base + 'data-20261025-structure-20181201.zip',
+         'scanned_inns': ['1', '2'], 'observed_inns': ['1']},
         {'source_as_of': '2026-11-01', 'published_at': '2026-11-25', 'xml_files': 2,
-         'source_url': 'https://example.org/November', 'scanned_inns': ['1'], 'observed_inns': []},
+         'source_url': releases_base + 'data-20261125-structure-20181201.zip',
+         'scanned_inns': ['1'], 'observed_inns': []},
     ]
     item, = debt_panel([], releases)
     assert item['next_listed'] == 0
     assert item['next_published_balance'] is None and item['debt_grew'] is None
     assert item['label_known_on'] > item['available_on']
+    assert item['current_source_url'] == item['next_source_url'] == debt_page
+    assert item['current_release_url'] == releases[0]['source_url']
+    assert item['next_release_url'] == releases[1]['source_url']
+
+
+def test_public_card_links_to_fns_page_with_original_evidence(tmp_path):
+    with TestClient(create_app(tmp_path, live=False)) as client:
+        params = {'query': '6311185330', 'event_type': 'tax_debt'}
+        entry = client.get('/api/v1/radar/events', params=params).json()['items'][0]
+        page = 'https://www.nalog.gov.ru/opendata/7707329152-debtam/'
+        assert entry['source']['url'] == page
+        assert entry['source']['release_url'].endswith('.zip')
+        assert entry['evidence'][0]['url'] == page
+        assert entry['evidence'][0]['release_url'] == entry['source']['release_url']
+        assert entry['evidence'][0]['locator']['xml_file'].endswith('.xml')
+        assert entry['identity']['company']['source']['url'] == 'https://rmsp.nalog.ru/search.html'
+
+        support = client.get('/api/v1/radar/events', params={'event_type': 'support_observed'}).json()['items'][0]
+        assert support['source']['url'] == 'https://rmsp-pp.nalog.ru/'
+        assert support['inn'] in support['source']['record_url']
 
 
 def test_real_backfill_available_on_empty_database(tmp_path):

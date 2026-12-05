@@ -5,6 +5,7 @@ export type Lane = 'ready' | 'review' | 'market'
 export type Proof = {
   quote: string
   url?: string | null
+  release_url?: string
   locator?: { xml_file: string; record_id: string }
 }
 type Fact = { label: string; value: string | number }
@@ -32,6 +33,8 @@ export type EventCard = {
   source: {
     name: string
     url: string | null
+    release_url?: string
+    record_url?: string
     published_at: string | null
     published_at_precision?: string | null
     source_as_of?: string | null

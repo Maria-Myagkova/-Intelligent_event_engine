@@ -2,9 +2,33 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from urllib.parse import urlsplit
 import json
+import re
 
 MSK = timezone(timedelta(hours=3))
+FNS_REGISTRIES = {
+    'rmsp.nalog.ru': 'https://rmsp.nalog.ru/search.html',
+    'rmsp-pp.nalog.ru': 'https://rmsp-pp.nalog.ru/',
+}
+FNS_RELEASE = re.compile(r'/opendata/(7707329152-[a-z0-9]+)/data-\d{8}-structure-\d{8}\.zip')
+
+
+def source_links(url):
+    """Expose the public source page and keep the original release or record for verification."""
+    if url:
+        parsed = urlsplit(url)
+        if parsed.scheme == 'https' and parsed.netloc in {'file.nalog.ru', 'data.nalog.ru'}:
+            release = FNS_RELEASE.fullmatch(parsed.path)
+            if release:
+                return {'url': f'https://www.nalog.gov.ru/opendata/{release[1]}/', 'release_url': url}
+        if parsed.scheme == 'https' and parsed.netloc in FNS_REGISTRIES and parsed.path == '/search-proc.json':
+            return {'url': FNS_REGISTRIES[parsed.netloc], 'record_url': url}
+    return {'url': url}
+
+
+def source_evidence(evidence):
+    return [{**proof, **source_links(proof['url'])} if proof.get('url') else proof for proof in evidence]
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")

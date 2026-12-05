@@ -7,7 +7,7 @@ import json
 import re
 import sqlite3
 
-from .domain import Company, Event, MSK, now, signature
+from .domain import Company, Event, MSK, now, signature, source_evidence, source_links
 from .rules import TRIGGER_BY_KIND, recommend
 
 def write_json(value):
@@ -41,23 +41,23 @@ def card(event, observed, current, *, today=None):
         facts["Роль компании"] = company.role
         identity["company"] = {
             "inn": company.inn, "name": company.name, "category": company.category,
-            "okved_main": company.okved, "source": {"url": company.registry_url},
+            "okved_main": company.okved, "source": source_links(company.registry_url),
         }
         identity["evidence"] = [{"quote": "Профиль, реквизиты и роль компании", "url": company.url}]
         if company.source_as_of:
             identity["evidence"].append({"quote": f"Проверка реестра МСП от {company.source_as_of}",
-                                         "url": company.registry_url})
+                                         **source_links(company.registry_url)})
     return {
         "id": event.key, "lane": lane, "event_type": event.kind, "title": event.title,
         "subject": company.name if company else event.title, "inn": company.inn if company else None,
         "description": event.description, "modality": event.stage, "period": event.occurred,
         "observed_at": observed, "action": action, "initial_sample": event.baseline,
         "trigger_id": action["rule"]["id"] if action else TRIGGER_BY_KIND.get(event.kind),
-        "source": {"name": event.source, "url": event.url, "published_at": event.published,
+        "source": {"name": event.source, **source_links(event.url), "published_at": event.published,
                    "published_at_precision": "day",
                    "source_as_of": event.occurred if event.kind.startswith("tax_") else None},
         "display_facts": visible_facts(facts), "identity": identity, "review_reasons": reasons,
-        "evidence": event.evidence,
+        "evidence": source_evidence(event.evidence),
     }
 
 class Store:
@@ -196,8 +196,12 @@ class Store:
         with self.connection() as db:
             rows = db.execute("SELECT * FROM notifications ORDER BY id DESC LIMIT 50").fetchall()
             unread = db.execute("SELECT COUNT(*) FROM notifications WHERE read_at IS NULL").fetchone()[0]
-        return {"items": [{"id": r["id"], "event_id": r["event_id"], "created_at": r["created_at"],
-                           "read_at": r["read_at"], **json.loads(r["body"])} for r in rows], "unread": unread}
+        items = []
+        for row in rows:
+            body = json.loads(row["body"])
+            items.append({"id": row["id"], "event_id": row["event_id"], "created_at": row["created_at"],
+                          "read_at": row["read_at"], **body, **source_links(body.get("url"))})
+        return {"items": items, "unread": unread}
 
     def read_notifications(self, through):
         with self.connection() as db:

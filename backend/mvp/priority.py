@@ -198,7 +198,8 @@ def matched_observation(card, today):
     available_at = max(date.fromisoformat(published), observed, event_date)
     if available_at > today or not 0 <= (today - event_date).days <= 90:
         return None
-    source_url = card['source']['url']
+    source = card['source']
+    source_url = source.get('release_url') or source.get('record_url') or source['url']
     origin = card['id'] if trigger_id == 'T096' else source_url
     return Observation(
         trigger_id=trigger_id, verified=True, event_date=event_date, available_at=available_at,

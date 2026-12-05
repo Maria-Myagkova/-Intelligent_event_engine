@@ -11,11 +11,12 @@ function SourceLink({ url, label = 'Открыть источник' }: { url?: 
   return href && <a href={href} target="_blank" rel="noopener noreferrer">{label} ↗</a>
 }
 
-function ProofItem({ proof }: { proof: Proof }) {
+function ProofItem({ proof, sourcePage }: { proof: Proof; sourcePage?: string | null }) {
   return <div>
     <blockquote>{proof.quote}</blockquote>
     {proof.locator && <p className="rm-meta">{proof.locator.xml_file} · запись {proof.locator.record_id}</p>}
-    <SourceLink url={proof.url} />
+    {proof.url !== sourcePage && <SourceLink url={proof.url} />}
+    <SourceLink url={proof.release_url} label="Скачать выпуск ФНС (ZIP)" />
   </div>
 }
 
@@ -92,7 +93,13 @@ function ShareDialog({ event, action }: {
 }
 
 function Sources({ event, action }: { event: EventCard; action: ManagerAction | null }) {
-  const extraProofs = event.evidence?.filter(proof => proof.quote.trim() !== event.description.trim()) ?? []
+  const source = event.source
+  const extraProofs = event.evidence?.filter(proof => proof.locator || proof.quote.trim() !== event.description.trim()) ?? []
+  const extraRelease = source.release_url && !extraProofs.some(proof => proof.release_url === source.release_url)
+    ? source.release_url : undefined
+  const sourceLabel = source.release_url ? 'Открыть набор данных на сайте ФНС'
+    : source.record_url ? 'Открыть реестр на сайте ФНС'
+    : source.name.includes('ЕИС') ? 'Открыть запись в ЕИС' : 'Открыть публикацию'
   const company = event.identity.company
   const hasContext = Boolean(event.context?.length || event.identity.candidates?.length || event.identity.evidence.length || company)
 
@@ -107,15 +114,17 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
       {event.period && event.period !== event.source.source_as_of && ` · Период события ${formatDay(event.period)}`}
     </p>
     {event.description && <blockquote>{event.description}</blockquote>}
-    <SourceLink url={event.source.url} label={event.source.name === 'ЕИС' ? 'Открыть запись в ЕИС' : 'Открыть публикацию'} />
+    <SourceLink url={source.url} label={sourceLabel} />
+    {source.record_url && event.inn && <p className="rm-meta">Для поиска в реестре используйте ИНН {event.inn}.</p>}
     {action && <div className="rm-proof-rules">
       <h3>Сработавший триггер</h3>
       <ul><li><Badge>{action.rule.id}</Badge><div>{action.rule.name}<p className="rm-meta">{action.why}</p></div></li></ul>
     </div>}
     {event.display_facts.length > 0 && <SourceFacts facts={event.display_facts} />}
-    {extraProofs.length > 0 && <details>
+    {(extraProofs.length > 0 || extraRelease) && <details>
       <summary>Подтверждающие фрагменты</summary>
-      {extraProofs.map((proof, index) => <ProofItem key={index} proof={proof} />)}
+      {extraProofs.map((proof, index) => <ProofItem key={index} proof={proof} sourcePage={source.url} />)}
+      <SourceLink url={extraRelease} label="Скачать выпуск ФНС (ZIP)" />
     </details>}
     {(action || hasContext) && <details>
       <summary>Дополнительная проверка</summary>
@@ -125,10 +134,10 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
         <p className="rm-meta">{[
           company.inn && `ИНН ${company.inn}`, company.category, company.okved_main && `ОКВЭД ${company.okved_main}`,
         ].filter(Boolean).join(' · ')}</p>
-        <SourceLink url={company.source?.url} label="Открыть выпуск реестра МСП" />
+        <SourceLink url={company.source?.url} label="Найти компанию в реестре МСП" />
       </div>}
       {event.identity.candidates?.map(candidate => <p key={candidate.inn} className="rm-meta">{candidate.name} · ИНН {candidate.inn} · {candidate.region}</p>)}
-      {event.identity.evidence.map((proof, index) => <ProofItem key={index} proof={proof} />)}
+      {event.identity.evidence.map((proof, index) => <ProofItem key={index} proof={proof} sourcePage={company?.source?.url} />)}
       {event.context?.map((item, index) => <div key={index} className="rm-company">
         <strong>{item.title}</strong>
         <p className="rm-meta">{[item.date && formatDay(item.date), item.value, item.currency].filter(Boolean).join(' · ')}</p>

@@ -6,7 +6,7 @@ from decimal import Decimal
 import json
 from pathlib import Path
 
-from .domain import MSK
+from .domain import MSK, source_evidence, source_links
 from .store import Store
 
 
@@ -33,6 +33,8 @@ def debt_panel(observations, releases):
             continue
         previous_inns = set(previous['observed_inns'])
         next_inns = set(next_release['observed_inns'])
+        current_source = source_links(previous['source_url'])
+        next_source = source_links(next_release['source_url'])
         for inn in sorted(set(previous['scanned_inns']) & set(next_release['scanned_inns'])):
             before = balances.get((previous['source_url'], inn))
             after = balances.get((next_release['source_url'], inn))
@@ -45,7 +47,8 @@ def debt_panel(observations, releases):
                    'debt_appeared': int(inn in next_inns and bool(after)) if inn not in previous_inns else None,
                    'debt_grew': int(growth > 0) if growth is not None else None,
                    'debt_grew_material': int(growth >= max(Decimal(before) * Decimal('0.25'), 100_000)) if growth is not None else None,
-                   'current_source_url': previous['source_url'], 'next_source_url': next_release['source_url']}
+                   'current_source_url': current_source['url'], 'next_source_url': next_source['url'],
+                   'current_release_url': current_source.get('release_url'), 'next_release_url': next_source.get('release_url')}
 
 
 def export(store, out):
@@ -59,7 +62,7 @@ def export(store, out):
                              'title': event.title, 'candidate_event_type': event.kind, 'candidate_stage': event.stage,
                              'published_on': event.published, 'occurred_on': event.occurred,
                              'first_seen_at': observed, 'available_on': available,
-                             'source': event.source, 'url': event.url, 'evidence': event.evidence,
+                             'source': event.source, **source_links(event.url), 'evidence': source_evidence(event.evidence),
                              'facts': event.facts, 'annotation_status': 'registry_record' if event.kind in {
                                  'tax_debt', 'tax_debt_appeared', 'tax_debt_change', 'financial_snapshot',
                                  'tax_debt_decreased', 'tax_offence', 'headcount_snapshot', 'grant_support',
@@ -70,7 +73,7 @@ def export(store, out):
     panel = list(debt_panel(all_observations, releases))
     fields = ['inn', 'observed_on', 'available_on', 'label_known_on', 'next_observed_on', 'current_listed',
               'next_listed', 'debt', 'next_published_balance', 'debt_appeared', 'debt_grew', 'debt_grew_material',
-              'current_source_url', 'next_source_url']
+              'current_source_url', 'next_source_url', 'current_release_url', 'next_release_url']
     write_csv(out / 'fns_debt_next_release.csv', fields, panel)
     market_inputs = {event['id']: event for event in observations if event['inn'] in companies}
     reviews = []
