@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 
 export type DateRange = { from: string; to: string }
@@ -43,14 +43,17 @@ function shiftedMonth(iso: string, offset: number) {
   return supported(date.getUTCFullYear()) ? isoDay(date) : iso
 }
 
-export function DateRangePicker({ value, days: preset, fallback, today, onApply, onPreset }: {
+export function DateRangePicker<T extends number = PeriodDays>({ value, days: preset, fallback, today, onApply, onPreset, options }: {
   value: DateRange | null
-  days: PeriodDays
+  days: T
   fallback: DateRange
   today: string
   onApply: (value: DateRange) => void
-  onPreset: (value: PeriodDays) => void
+  onPreset: (value: T) => void
+  options?: readonly (readonly [T, string])[]
 }) {
+  const presets = options ?? (periods as readonly (readonly [number, string])[])
+  const dialogTitle = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const calendar = useRef<HTMLDivElement>(null)
   const focusCalendarDay = useRef(false)
@@ -143,20 +146,20 @@ export function DateRangePicker({ value, days: preset, fallback, today, onApply,
 
   return <>
     <button className="rm-secondary rm-period-button" type="button" aria-haspopup="dialog"
-      aria-labelledby="feed-period-label feed-period-value" onClick={open}>
-      <span id="feed-period-value">{value ? rangeLabel(value) : periods.find(([days]) => days === preset)?.[1]}</span>
+      aria-label={`Период: ${value ? rangeLabel(value) : presets.find(([days]) => days === preset)?.[1]}`} onClick={open}>
+      <span>{value ? rangeLabel(value) : presets.find(([days]) => days === preset)?.[1]}</span>
       <span className="rm-catalog-chevron" aria-hidden="true" />
     </button>
-    <dialog className="rm-dialog rm-range-dialog" ref={dialog} aria-labelledby="range-title">
+    <dialog className="rm-dialog rm-range-dialog" ref={dialog} aria-labelledby={dialogTitle}>
       <header className="rm-toolbar">
-        <h2 id="range-title">Выбрать период</h2>
+        <h2 id={dialogTitle}>Выбрать период</h2>
         <button className="rm-secondary rm-close" type="button" aria-label="Закрыть" onClick={() => dialog.current?.close()}>×</button>
       </header>
       <form className="rm-range-form" onSubmit={apply}>
         <div className="rm-range-content">
           <div className="rm-inline" role="group" aria-label="Готовые периоды">
-            {periods.map(([days, label]) => <button key={days} className="rm-secondary" type="button"
-              aria-pressed={!value && days === preset} onClick={() => { onPreset(days); dialog.current?.close() }}>
+            {presets.map(([days, label]) => <button key={days} className="rm-secondary" type="button"
+              aria-pressed={!value && days === preset} onClick={() => { onPreset(days as T); dialog.current?.close() }}>
               {label}
             </button>)}
           </div>

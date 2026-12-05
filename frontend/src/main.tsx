@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Catalog, Events, History } from './Radar'
+import { Dashboard } from './Dashboard'
 import { EventDetail } from './EventDetail'
 import { dayKey, radarLink } from './radarData'
 import { readWork, workKey } from './eventWork'
@@ -10,6 +11,7 @@ import './radar.css'
 
 const navigation = {
   events: { label: 'Лента событий', icon: 'events' },
+  dashboard: { label: 'Дашборд', icon: 'dashboard' },
   history: { label: 'История', icon: 'history' },
   catalog: { label: 'Каталог триггеров', icon: 'catalog' },
 }
@@ -17,7 +19,7 @@ type Section = keyof typeof navigation
 type Route = { section: Section; id?: string }
 function readRoute(hash = window.location.hash): Route {
   const [path, encodedId] = hash.slice(1).split('?')[0].split('/')
-  const section = path === 'catalog' || path === 'history' ? path : 'events'
+  const section = path === 'catalog' || path === 'history' || path === 'dashboard' ? path : 'events'
   try {
     const id = (path === 'signals' || path === section) && encodedId ? decodeURIComponent(encodedId) : undefined
     return { section, id: id && !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id) ? id : undefined }
@@ -97,6 +99,7 @@ function App() {
         <Events work={work} today={today}
           onOpen={id => setRoute({ section: 'events', id })} />
       </div>}
+      {route.section === 'dashboard' && <Dashboard today={today} work={work} />}
       {route.section === 'history' && <History work={work}
         onOpen={id => setRoute({ section: 'history', id })} />}
       {route.id && (route.section === 'events' || route.section === 'history') && (
