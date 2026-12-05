@@ -1,0 +1,139 @@
+
+from datetime import datetime
+import json
+from threading import Event as ThreadEvent
+
+import httpx
+from fastapi.testclient import TestClient
+
+from backend.mvp.classifiers import industrial_purchase, news_kind
+from backend.mvp.domain import MSK
+from backend.mvp.ingestion import Collector, Scheduler
+from backend.mvp.main import create_app
+from backend.mvp.sources import MATERIALS, contract_events, debt_elements, news_event, seed_companies
+from backend.mvp.store import Store
+
+def test_real_evidence_and_ranking(tmp_path):
+    with TestClient(create_app(tmp_path, live=False)) as client:
+        assert client.get("/health").json()["companies"] == 6
+        events = client.get("/api/v1/radar/events?limit=100").json()["items"]
+        cases = {event["event_type"]: event for event in events}
+        plan = cases["investment_plan"]
+        assert plan["inn"] == "5905062274" and plan["modality"] == "plan"
+        assert plan["identity"]["status"] == "verified"
+        if (datetime.now(MSK).date() - datetime.fromisoformat(plan["source"]["published_at"]).date()).days in range(121):
+            assert [p["id"] for p in plan["action"]["products"]] == ["equipment", "development"]
+        assert cases["expansion"]["action"] is None
+        assert cases["product_registry"]["lane"] == "review"
+        assert cases["contract_signed"]["action"] is None
+        debt = cases["tax_debt"]
+        assert debt["period"] == "2026-11-01"
+        assert debt["inn"] == "6311185330"
+        assert "2 190 308,08" in debt["description"]
+        assert client.get("/api/v1/radar/notifications").json()["unread"] == 0
+
+def test_new_fns_release_to_notification_and_restart(tmp_path):
+    fixture = json.loads((MATERIALS / "observations.json").read_text(encoding="utf8"))["debt"][0]
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        store = client.app.state.store
+        companies = seed_companies()
+        for company in companies.values():
+            store.update_company(company)
+        record = fixture["matches"][0]
+        today = datetime.now(MSK).date().strftime("%d.%m.%Y")
+        record["elements"][0]["attributes"]["ДатаДок"] = today
+        event = next(debt_elements([record], companies, fixture["source_url"]))
+        assert store.add(event)
+        assert not store.add(event)
+        inbox = client.get("/api/v1/radar/notifications").json()
+        assert inbox["unread"] == 1
+        notice = inbox["items"][0]
+        assert notice["inn"] == "6311185330"
+        assert client.get(f"/api/v1/radar/events/{notice['event_id']}").json()["action"]["kind"] == "risk"
+        assert client.post("/api/v1/radar/notifications/read", params={"through": notice["id"]}).status_code == 200
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        assert client.get("/api/v1/radar/notifications").json()["unread"] == 0
+        assert len(client.get("/api/v1/radar/notifications").json()["items"]) == 1
+
+def test_active_status_and_contract_stage():
+    companies = seed_companies()
+    data = {"results": [{"title": "Роботизированный комплекс для сварки деталей", "contract_results": [{
+        "reg_num": "test", "sign_date": datetime.now(MSK).date().isoformat(), "price": "1000000",
+        "currency": "RUB", "eis_url": "https://zakupki.gov.ru/epz/contract/example",
+        "status": "execution", "legal_entity_suppliers": [{"inn": "5036173648"}],
+    }]}]}
+    from backend.mvp.rules import recommend
+    assert recommend(next(contract_events(data, companies)))["rule"]["id"] == "T052"
+    data["results"][0]["contract_results"][0]["status"] = "terminated"
+    assert recommend(next(contract_events(data, companies))) is None
+    data["results"][0]["contract_results"][0]["legal_entity_suppliers"][0]["inn"] = "7449141049"
+    data["results"][0]["contract_results"][0]["status"] = "execution"
+    assert recommend(next(contract_events(data, companies))) is None
+
+def test_text_and_noise():
+    assert industrial_purchase("Роботизированная сварочная ячейка для производства металлоконструкций")
+    assert not industrial_purchase("Поставка учебной ячейки промышленного робота для университета")
+    assert not industrial_purchase("Поставка роботов мойщиков окон")
+    assert news_kind("Компания представляет оборудование на выставке", "Компания приняла участие в конференции") == "other"
+    assert news_kind("Проект здания завода получил положительное заключение", "Проектная документация") == "investment_plan"
+    assert news_kind("Тесвел представил новый центр развития робототехники на заседании",
+                     "На заседании обсуждались стратегия и развитие") == "other"
+
+
+def test_ambiguous_company_moves_to_review(tmp_path):
+    store = Store(tmp_path)
+    event = news_event({
+        "title": "Проект производственного корпуса Роботех и Тесвел получил положительное заключение",
+        "body": "Проектная документация административно-производственного корпуса получила положительное заключение.",
+        "source": "Тестовая публикация", "url": "https://example.org/shared-project",
+        "published": datetime.now(MSK).date().isoformat(),
+    }, seed_companies())
+    assert event and store.add(event)
+    assert store.event(event.key)["lane"] == "review"
+    assert store.event(event.key)["action"] is None
+    assert store.notifications()["unread"] == 0
+
+
+def test_scheduler_retries_and_delivers_new_article(tmp_path):
+    store = Store(tmp_path)
+    for company in seed_companies().values():
+        store.update_company(company)
+    article = next(row for row in json.loads((MATERIALS / "observations.json").read_text(encoding="utf8"))["articles"]
+                   if "положительное заключение" in row["title"].lower())
+    article["published"] = datetime.now(MSK).date().isoformat()
+    delivered = ThreadEvent()
+    attempts = []
+
+    def collect_article(http):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise httpx.ConnectError("Тестовый временный сбой")
+        count = int(store.add(news_event(article, store.companies())))
+        if len(attempts) >= 3:
+            delivered.set()
+        return count, None, None
+
+    collector = Collector(store)
+    collector.jobs = lambda: {"Тестовый источник": (3600, collect_article)}
+    scheduler = Scheduler(collector, interval_override=1)
+    scheduler.start()
+    try:
+        assert delivered.wait(timeout=10)
+        inbox = store.notifications()
+        assert inbox["unread"] == 1
+        assert inbox["items"][0]["inn"] == "5905062274"
+        assert store.event(inbox["items"][0]["event_id"])["action"]["products"][0]["id"] == "equipment"
+    finally:
+        scheduler.close()
+
+def test_support_partial_is_not_a_success(tmp_path):
+    with TestClient(create_app(tmp_path, live=False)) as client:
+        store = client.app.state.store
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"rowCount": 23, "data": []}))
+        with httpx.Client(transport=transport) as http:
+            try:
+                Collector(store).support(http)
+            except ValueError as error:
+                assert "неполную выборку" in str(error)
+            else:
+                raise AssertionError("Неполная выгрузка принята")

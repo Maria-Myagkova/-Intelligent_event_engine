@@ -508,3 +508,11 @@
     border-radius: var(--radius-large) var(--radius-large) 0 0;
   }
 }
+.rm-activity { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.rm-activity-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: .8rem; align-items: start; }
+.rm-activity-panel { padding: .75rem 1rem; }
+.rm-activity-panel summary { cursor: pointer; font-weight: 650; }
+.rm-inbox-item, .rm-source-row { display: grid; gap: .25rem; margin-top: .65rem; padding-block: .5rem; border-top: 1px solid #dbe3ee; }
+.rm-source-row .rm-pill { justify-self: start; }
+.rm-products { display: grid; gap: .8rem; margin-block: 1rem; padding-left: 1.5rem; }
+.rm-products li p { margin: .25rem 0; }

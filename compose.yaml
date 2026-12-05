@@ -1,83 +1,11 @@
 services:
-  db:
-    image: postgres:16-alpine
+  radar:
+    build: .
+    ports: ["127.0.0.1:8765:8000"]
     environment:
-      POSTGRES_DB: radar
-      POSTGRES_USER: radar
-      POSTGRES_PASSWORD: radar
-    ports: ["127.0.0.1:5433:5432"]
-    volumes: ["postgres_data:/var/lib/postgresql/data"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-    mem_limit: 512m
-  migrate:
-    build: .
-    command: ["alembic", "-c", "backend/alembic.ini", "upgrade", "head"]
-    environment: &backend-env
-      DATABASE_URL: postgresql+psycopg://radar:radar@db:5432/radar
-      LLM_PROVIDER: ${LLM_PROVIDER:-openai_compatible}
-      LLM_BASE_URL: ${LLM_BASE_URL:-https://ai.itmai.ru/v1}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-deepseek-v4.1-flash}
-      LLM_TIMEOUT: ${LLM_TIMEOUT:-180}
-      LLM_RESPONSE_FORMAT: ${LLM_RESPONSE_FORMAT:-json_object}
-      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-3500}
-      NOTIFICATION_WEBHOOK_URL: ${NOTIFICATION_WEBHOOK_URL_DOCKER:-}
-      NOTIFICATION_WEBHOOK_SECRET: ${NOTIFICATION_WEBHOOK_SECRET:-}
-      CHUNK_CHARS: ${CHUNK_CHARS:-4000}
-      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-400}
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
-      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
-      OLLAMA_NUM_BATCH: ${OLLAMA_NUM_BATCH:-64}
-      OLLAMA_USE_MMAP: ${OLLAMA_USE_MMAP:-true}
-      UPLOAD_DIR: /app/data/uploads
-    depends_on:
-      db: {condition: service_healthy}
-  api:
-    build: .
-    environment: *backend-env
-    ports: ["127.0.0.1:8000:8000"]
-    volumes: ["uploads:/app/data/uploads"]
-    depends_on:
-      migrate: {condition: service_completed_successfully}
-  worker:
-    build: .
-    command: ["python", "-m", "app.worker"]
-    environment: *backend-env
-    volumes: ["uploads:/app/data/uploads"]
-    depends_on:
-      migrate: {condition: service_completed_successfully}
-  ingestion:
-    build: .
-    command: ["python", "-m", "app.ingestion.runner"]
-    environment:
-      DATABASE_URL: postgresql+psycopg://radar:radar@db:5432/radar
-      SOURCE_DATA_DIR: /app/data/sources
-      SOURCE_ENABLED: ${SOURCE_ENABLED-sme_registry,fns_debt,fns_income,eis,trudvsem,ria,corp_msp,rbc,entity_enrichment}
-      SOURCE_COMPANY_SITES: ${SOURCE_COMPANY_SITES-https://dragon-fly.su/contacts/}
-      SOURCE_REGISTRY_MAX_FILES: ${SOURCE_REGISTRY_MAX_FILES:-0}
-      SOURCE_EIS_REGION: ${SOURCE_EIS_REGION:-67}
-      SOURCE_EIS_QUERY: ${SOURCE_EIS_QUERY:-}
-      SOURCE_EIS_PAGES: ${SOURCE_EIS_PAGES:-8}
-      SOURCE_EIS_LOOKBACK_DAYS: ${SOURCE_EIS_LOOKBACK_DAYS:-30}
-      SOURCE_VACANCY_REGION: ${SOURCE_VACANCY_REGION:-6700000000000}
-      SOURCE_VACANCY_PAGES: ${SOURCE_VACANCY_PAGES:-20}
-      SOURCE_RIA_ARTICLE_TEXT: ${SOURCE_RIA_ARTICLE_TEXT:-false}
-      SOURCE_RIA_ARTICLE_LIMIT: ${SOURCE_RIA_ARTICLE_LIMIT:-8}
-      SOURCE_CORP_MSP_ARTICLE_LIMIT: ${SOURCE_CORP_MSP_ARTICLE_LIMIT:-12}
-    volumes: ["source_data:/app/data/sources"]
-    depends_on:
-      migrate: {condition: service_completed_successfully}
+      MVP_LIVE: ${MVP_LIVE:-1}
+      MVP_DATA_DIR: /app/data/mvp
+    volumes: ["radar_mvp:/app/data/mvp"]
     restart: unless-stopped
-  frontend:
-    build: ./frontend
-    ports: ["127.0.0.1:5173:80"]
-    depends_on: [api]
 volumes:
-  postgres_data:
-  uploads:
-  source_data:
+  radar_mvp:

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sourceUrl } from './api'
 import { Badge, eventLink } from './Radar'
-import { actionFor, eventLabels, formatDay, formatStamp, isSourceRecord, laneLabels, loadEvent } from './radarData'
+import { actionFor, eventLabels, formatDay, formatStamp, laneLabels, loadEvent } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
@@ -83,9 +83,7 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
       {event.source.source_as_of && ` · Данные на ${formatDay(event.source.source_as_of)}`}
       {event.period && event.period !== event.source.source_as_of && ` · Период события ${formatDay(event.period)}`}
     </p>
-    {isSourceRecord(event.id)
-      ? <p className="rm-record-text">{event.description}</p>
-      : event.description && <blockquote>{event.description}</blockquote>}
+    {event.description && <p className="rm-record-text">{event.description}</p>}
     <SourceLink url={event.source.url} label={event.source.name === 'ЕИС' ? 'Открыть запись в ЕИС' : 'Открыть публикацию'} />
     {action && <div className="rm-proof-rules">
       <h3>Сработавший триггер</h3>
@@ -122,12 +120,11 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
   </section>
 }
 
-export function EventDetail({ id, section, active, toggle, today }: {
+export function EventDetail({ id, section, active, toggle }: {
   id: string
   section: 'signals' | 'events'
   active: boolean
   toggle: () => void
-  today: string
 }) {
   const [event, setEvent] = useState<EventCard | null>(null)
   const [error, setError] = useState('')
@@ -154,8 +151,8 @@ export function EventDetail({ id, section, active, toggle, today }: {
     </div>
   </section>
 
-  const action = actionFor(event, today)
-  const title = eventLabels[event.event_type] ?? 'Событие компании'
+  const action = actionFor(event)
+  const title = event.title || eventLabels[event.event_type] || 'Событие компании'
   const holder = event.inn && event.subject === `ИНН ${event.inn}`
     ? event.subject : [event.subject, event.inn && `ИНН ${event.inn}`].filter(Boolean).join(' · ')
 
@@ -175,7 +172,7 @@ export function EventDetail({ id, section, active, toggle, today }: {
     </header>
     <section className="rm-panel rm-case-action" aria-labelledby="action-title">
       <span className="rm-meta">{action?.kind === 'offer' ? 'Что предложить' : 'Следующий шаг'}</span>
-      <h2 id="action-title">{action?.kind === 'risk' ? 'Проверить контрактный риск'
+      <h2 id="action-title">{action?.kind === 'risk' ? 'Проверить риск компании'
         : action?.rule.product ?? (event.lane === 'review' ? 'Уточнить событие и реквизиты'
           : event.lane === 'market' ? 'Оценить применимость публикации' : 'Проверить основания для предложения')}</h2>
       {action
@@ -184,7 +181,13 @@ export function EventDetail({ id, section, active, toggle, today }: {
           ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация.'
             : 'Откройте источник и проверьте, достаточно ли данных для продуктового правила.'}</p>}
-      {action?.kind === 'risk' && <p className="rm-case-timing">{action.rule.product}.</p>}
+      {action?.products.length ? <ol className="rm-products">
+        {action.products.map(product => <li key={product.id}>
+          <strong>{product.name}</strong><p>{product.reason}</p>
+          <p className="rm-meta">{product.check}</p><SourceLink url={product.url} label="Условия продукта ПСБ" />
+        </li>)}
+      </ol> : null}
+      {event.initial_sample && <p className="rm-meta">Реальные данные стартового среза. Дата публикации указана в источнике.</p>}
       <div className="rm-inline">
         {action && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'} onClick={toggle}>
           {active ? 'Вернуть в новые' : 'Взять в работу'}

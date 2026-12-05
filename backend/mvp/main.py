@@ -1,0 +1,80 @@
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+import os
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.staticfiles import StaticFiles
+
+from .ingestion import Collector, Scheduler, add_seeds
+from .store import Store
+
+ROOT = Path(__file__).resolve().parents[2]
+
+def create_app(folder=None, live=None, seed=True, frontend=None):
+    if folder is None:
+        folder = Path(os.getenv("MVP_DATA_DIR", ROOT / "data" / "mvp"))
+    if live is None:
+        live = os.getenv("MVP_LIVE", "1") == "1"
+
+    @asynccontextmanager
+    async def lifespan(api):
+        store = api.state.store = Store(Path(folder))
+        if seed:
+            add_seeds(store)
+        scheduler = api.state.scheduler = Scheduler(Collector(store), int(os.getenv("MVP_POLL_SECONDS", "0")))
+        if live:
+            scheduler.start()
+        try:
+            yield
+        finally:
+            scheduler.close()
+
+    api = FastAPI(title="ПСБ Радар · Пилот робототехники", lifespan=lifespan)
+
+    @api.get("/health")
+    def health(request: Request):
+        return {"ok": True, "live": live, "companies": sum(c.active for c in request.app.state.store.companies().values())}
+
+    @api.get("/api/v1/radar/events")
+    def events(request: Request, lane: str | None = None, event_type: str | None = None,
+               signals: bool = False, since: str | None = None,
+               limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+        entries = request.app.state.store.events(lane, event_type, signals, since)
+        return {"items": entries[offset:offset + limit], "total": len(entries)}
+
+    @api.get("/api/v1/radar/events/{key}")
+    def event(key: str, request: Request):
+        entry = request.app.state.store.event(key)
+        if not entry:
+            raise HTTPException(404, "Событие не найдено")
+        return entry
+
+    @api.get("/api/v1/radar/notifications")
+    def notifications(request: Request):
+        return request.app.state.store.notifications()
+
+    @api.post("/api/v1/radar/notifications/read")
+    def read_notifications(request: Request, through: int = Query(ge=1)):
+        request.app.state.store.read_notifications(through)
+        return {"ok": True}
+
+    @api.get("/api/v1/radar/sources")
+    def sources(request: Request):
+        store = request.app.state.store
+        jobs = request.app.state.scheduler.jobs
+        known = {row["id"]: row for row in store.sources()}
+        return {"live": live, "items": [known.get(name, {"id": name, "status": "waiting"}) for name in jobs]}
+
+    @api.post("/api/v1/radar/refresh", status_code=202)
+    def refresh(request: Request):
+        if not request.app.state.scheduler.refresh():
+            raise HTTPException(409, "Автоматический сбор выключен")
+        return {"queued": True}
+
+    dist = Path(frontend) if frontend else ROOT / "frontend" / "dist"
+    if dist.is_dir():
+        api.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    return api
+
+app = create_app()

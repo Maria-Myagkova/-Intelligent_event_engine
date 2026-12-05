@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Catalog, Events, Signals } from './Radar'
 import { EventDetail } from './EventDetail'
+import { Activity } from './Activity'
 import { dayKey } from './radarData'
 import './style.css'
 import './radar.css'
@@ -89,6 +90,7 @@ function App() {
       {route.section === 'signals' && <span className="rm-segment">Робототехника, автоматизация и приборостроение</span>}
     </header>
     <main className="rm-main">
+      <Activity />
       {!storageAvailable && <p className="rm-storage-status" role="status">Статус работы доступен до закрытия страницы.</p>}
       {visited.has('signals') && <div hidden={route.section !== 'signals' || Boolean(route.id)}>
         <Signals work={work} today={today} />
@@ -97,7 +99,7 @@ function App() {
         <Events today={today} />
       </div>}
       {route.id && (route.section === 'signals' || route.section === 'events') && (
-        <EventDetail key={route.id} id={route.id} section={route.section} today={today}
+        <EventDetail key={route.id} id={route.id} section={route.section}
           active={work.has(route.id)} toggle={() => toggleWork(route.id!)} />
       )}
       {route.section === 'catalog' && <Catalog />}

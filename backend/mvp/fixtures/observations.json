@@ -1,0 +1,410 @@
+{
+  "snapshot_date": "2026-12-05",
+  "articles": [
+    {
+      "source": "ЦРБП",
+      "url": "https://crp.gov.ru/news/proekt-zdaniya-permskogo-proizvoditelya-robotov-poluchil-polozhitelnoe-zaklyuchenie-/",
+      "title": "Проект здания пермского производителя роботов получил положительное заключение",
+      "published": "2026-09-18",
+      "body": "Проектная документация административно-производственного здания ООО «Роботех» получила положительное заключение. Компания намеревается возвести производственный корпус площадью не менее 3 тыс. кв. м. Планируемый объект предназначен для производства манипуляторов и оборудования.",
+      "summary": "ЦРБП сообщает о положительном заключении экспертизы по отдельному будущему административно-производственному корпусу ООО «Роботех». В публикации указано, что планируется выпуск роботов-манипуляторов, аддитивного и автоматизированного оборудования. Строительство и финансирование будущих закупок не подтверждены.",
+      "episode": "robotech-brodovskiy-expertise"
+    },
+    {
+      "source": "ЦРБП",
+      "url": "https://crp.gov.ru/news/robotekh-za-schet-zayma-frp-pereshel-k-polnomu-tsiklu-proizvodstva-robotov-i-3d-printerov-/",
+      "title": "«Роботех» за счет займа ФРП перешел к полному циклу производства роботов и 3D-принтеров",
+      "published": "2026-11-03",
+      "body": "Компания «Роботех» открыла в Перми механообрабатывающий комплекс, наладив полный цикл производства роботизированных ячеек и 3D-принтеров. Инвестиции составили около 60 млн рублей; льготные займы предоставили ФРП и региональный фонд.",
+      "summary": "По сообщению ЦРБП со ссылкой на ФРП, на новом механообрабатывающем комплексе ООО «Роботех» запущено производство полного цикла. Инвестиции составили около 60 млн ₽, включая займы федерального и регионального ФРП.",
+      "episode": "robotech-machining-launch"
+    },
+    {
+      "source": "ТЕХНОРЭД",
+      "url": "https://technored.ru/news/robotizirovannye-sistemy-redload-i-redcargo-kompanii-technored-vklyucheny-v-reestr-minpromtorga-ross/",
+      "title": "Роботизированные системы REDLOAD и REDCARGO компании TECHNORED включены в реестр Минпромторга России",
+      "published": "2026-10-05",
+      "body": "Компания сообщила, что комплексы REDLOAD и REDCARGO включены в реестр российской промышленной продукции. Нужно подтвердить данные по записи ГИСП.",
+      "summary": "ООО «ТЕХНОРЭД» сообщило о включении систем REDLOAD и REDCARGO в реестр Минпромторга. Карточка сохраняется для сверки с ГИСП."
+    },
+    {
+      "source": "Тесвел",
+      "url": "https://teswel.ru/news/v-samare-predstavili-tsentr-razvitiya-promyshlennoy-robototekhniki-tesvel/",
+      "title": "В Самаре представили Центр развития промышленной робототехники Тесвел",
+      "published": "2026-02-25",
+      "body": "На площадке ООО «Тесвел» представили новый центр разработки и внедрения решений промышленной робототехники. Компания вошла в число победителей конкурсного отбора Минпромторга.",
+      "summary": "Компания сообщила о презентации центра промышленной робототехники в Самаре и о победе в конкурсном отборе."
+    }
+  ],
+  "support": [
+    {
+      "inn": "6311185330",
+      "name": "Тесвел",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=6311185330&mode=quick",
+      "http_status": 200,
+      "row_count": 11,
+      "received_count": 11,
+      "records": [
+        {
+          "dt_create": "15.04.2026 00:00:00",
+          "subject_inn": "6311185330",
+          "support_regnum": "49572426",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "25.03.2026 00:00:00",
+          "provider_organization": "ФОНД \"РЕГИОНАЛЬНЫЙ ЦЕНТР РАЗВИТИЯ ПРЕДПРИНИМАТЕЛЬСТВА САМАРСКОЙ ОБЛАСТИ\""
+        },
+        {
+          "dt_create": "15.11.2026 00:00:00",
+          "subject_inn": "6311185330",
+          "support_regnum": "51308442",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "12.08.2026 00:00:00",
+          "provider_organization": "ФОНД \"РЕГИОНАЛЬНЫЙ ЦЕНТР РАЗВИТИЯ ПРЕДПРИНИМАТЕЛЬСТВА САМАРСКОЙ ОБЛАСТИ\""
+        },
+        {
+          "dt_create": "15.01.2026 00:00:00",
+          "subject_inn": "6311185330",
+          "support_regnum": "48950088",
+          "support_form_code": "0400",
+          "support_kind_code": "0405",
+          "support_kind_value": "Консультационные услуги по вопросам информационной поддержки деятельности МСП",
+          "dt_support_begin": "04.12.2025 00:00:00",
+          "provider_organization": "ФОНД \"РЕГИОНАЛЬНЫЙ ЦЕНТР РАЗВИТИЯ ПРЕДПРИНИМАТЕЛЬСТВА САМАРСКОЙ ОБЛАСТИ\""
+        },
+        {
+          "dt_create": "15.04.2026 00:00:00",
+          "subject_inn": "6311185330",
+          "support_regnum": "49572425",
+          "support_form_code": "0400",
+          "support_kind_code": "0410",
+          "support_kind_value": "Организация участия в выставочно-ярмарочных и иных мероприятиях",
+          "dt_support_begin": "04.02.2026 00:00:00",
+          "provider_organization": "ФОНД \"РЕГИОНАЛЬНЫЙ ЦЕНТР РАЗВИТИЯ ПРЕДПРИНИМАТЕЛЬСТВА САМАРСКОЙ ОБЛАСТИ\""
+        },
+        {
+          "dt_create": "15.03.2026 00:00:00",
+          "subject_inn": "6311185330",
+          "support_regnum": "49370226",
+          "support_form_code": "0100",
+          "support_kind_code": "0103",
+          "support_kind_value": "Предоставление субсидий и грантов",
+          "support_value_1": 400000.0,
+          "dt_support_begin": "10.12.2025 00:00:00",
+          "provider_organization": "ДЕПАРТАМЕНТ ЭКОНОМИЧЕСКОГО РАЗВИТИЯ И ИНВЕСТИЦИЙ АДМИНИСТРАЦИИ ГОРОДСКОГО ОКРУГА САМАРА"
+        }
+      ]
+    },
+    {
+      "inn": "7449141049",
+      "name": "Завод роботов",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=7449141049&mode=quick",
+      "http_status": 200,
+      "row_count": 2,
+      "received_count": 2,
+      "records": []
+    },
+    {
+      "inn": "9810000848",
+      "name": "КЬЮ-РОБОТ",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=9810000848&mode=quick",
+      "http_status": 200,
+      "row_count": 0,
+      "received_count": 0,
+      "records": []
+    },
+    {
+      "inn": "5905062274",
+      "name": "Роботех",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=5905062274&mode=quick",
+      "http_status": 200,
+      "row_count": 17,
+      "received_count": 17,
+      "records": [
+        {
+          "dt_create": "15.06.2026 00:00:00",
+          "subject_inn": "5905062274",
+          "support_regnum": "50131251",
+          "support_form_code": "0400",
+          "support_kind_code": "0406",
+          "support_kind_value": "Консультационные услуги по мерам государственной поддержки",
+          "dt_support_begin": "09.05.2026 00:00:00",
+          "provider_organization": "НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"ПЕРМСКИЙ ФОНД РАЗВИТИЯ ПРЕДПРИНИМАТЕЛЬСТВА\""
+        }
+      ]
+    },
+    {
+      "inn": "5036173648",
+      "name": "ТЕХНОРЭД",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=5036173648&mode=quick&pageSize=100",
+      "http_status": 200,
+      "row_count": 36,
+      "received_count": 36,
+      "records": [
+        {
+          "dt_create": "15.02.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "49281877",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "17.03.2025 00:00:00",
+          "provider_organization": "АВТОНОМНАЯ НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"МОСКОВСКИЙ ЭКСПОРТНЫЙ ЦЕНТР\""
+        },
+        {
+          "dt_create": "15.11.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "51369434",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "15.10.2026 00:00:00",
+          "provider_organization": "АВТОНОМНАЯ НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"МОСКОВСКИЙ ЭКСПОРТНЫЙ ЦЕНТР\""
+        },
+        {
+          "dt_create": "15.02.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "49282082",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "16.05.2025 00:00:00",
+          "provider_organization": "АВТОНОМНАЯ НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"МОСКОВСКИЙ ЭКСПОРТНЫЙ ЦЕНТР\""
+        },
+        {
+          "dt_create": "15.10.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "50886148",
+          "support_form_code": "0400",
+          "support_kind_code": "0406",
+          "support_kind_value": "Консультационные услуги по мерам государственной поддержки",
+          "dt_support_begin": "11.09.2026 00:00:00",
+          "provider_organization": "ФОНД СОДЕЙСТВИЯ КРЕДИТОВАНИЮ МАЛОГО БИЗНЕСА МОСКВЫ"
+        },
+        {
+          "dt_create": "15.08.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "50448535",
+          "support_form_code": "0100",
+          "support_kind_code": "0104",
+          "support_kind_value": "Предоставление финансирования на возвратной основе",
+          "dt_support_begin": "05.06.2026 00:00:00",
+          "provider_organization": "МОСКОВСКИЙ ВЕНЧУРНЫЙ ФОНД"
+        },
+        {
+          "dt_create": "15.11.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "51076351",
+          "support_form_code": "0400",
+          "support_kind_code": "0406",
+          "support_kind_value": "Консультационные услуги по мерам государственной поддержки",
+          "dt_support_begin": "01.10.2026 00:00:00",
+          "provider_organization": "ФОНД СОДЕЙСТВИЯ КРЕДИТОВАНИЮ МАЛОГО БИЗНЕСА МОСКВЫ"
+        },
+        {
+          "dt_create": "15.04.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "49621711",
+          "support_form_code": "0400",
+          "support_kind_code": "0406",
+          "support_kind_value": "Консультационные услуги по мерам государственной поддержки",
+          "dt_support_begin": "26.02.2026 00:00:00",
+          "provider_organization": "ФОНД \"МОСКОВСКИЙ ИННОВАЦИОННЫЙ КЛАСТЕР\""
+        },
+        {
+          "dt_create": "15.05.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "49895464",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "29.04.2026 00:00:00",
+          "provider_organization": "АВТОНОМНАЯ НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"МОСКОВСКИЙ ЭКСПОРТНЫЙ ЦЕНТР\""
+        },
+        {
+          "dt_create": "15.10.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "50881131",
+          "support_form_code": "0100",
+          "support_kind_code": "0103",
+          "support_kind_value": "Предоставление субсидий и грантов",
+          "support_value_1": 1496367.59,
+          "dt_support_begin": "23.07.2026 00:00:00",
+          "provider_organization": "ДЕПАРТАМЕНТ ПРЕДПРИНИМАТЕЛЬСТВА И ИННОВАЦИОННОГО РАЗВИТИЯ ГОРОДА МОСКВЫ"
+        },
+        {
+          "dt_create": "15.06.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "50132951",
+          "support_form_code": "0400",
+          "support_kind_code": "0405",
+          "support_kind_value": "Консультационные услуги по вопросам информационной поддержки деятельности МСП",
+          "dt_support_begin": "18.02.2026 00:00:00",
+          "provider_organization": "ФОНД \"МОСКОВСКИЙ ИННОВАЦИОННЫЙ КЛАСТЕР\""
+        },
+        {
+          "dt_create": "15.06.2026 00:00:00",
+          "subject_inn": "5036173648",
+          "support_regnum": "50133591",
+          "support_form_code": "0400",
+          "support_kind_code": "0401",
+          "support_kind_value": "Иные консультационные услуги",
+          "dt_support_begin": "08.05.2026 00:00:00",
+          "provider_organization": "АВТОНОМНАЯ НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"МОСКОВСКИЙ ЭКСПОРТНЫЙ ЦЕНТР\""
+        }
+      ]
+    },
+    {
+      "inn": "1655497610",
+      "name": "Эйдос Робототехника",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=1655497610&mode=quick",
+      "http_status": 200,
+      "row_count": 4,
+      "received_count": 4,
+      "records": [
+        {
+          "dt_create": "15.01.2026 00:00:00",
+          "subject_inn": "1655497610",
+          "support_regnum": "48988032",
+          "support_form_code": "0300",
+          "support_kind_code": "0302",
+          "support_kind_value": "Организация и проведение семинаров, тренингов, конференций, форумов, круглых столов, бизнес-игр",
+          "dt_support_begin": "04.06.2025 00:00:00",
+          "provider_organization": "НЕКОММЕРЧЕСКАЯ МИКРОКРЕДИТНАЯ КОМПАНИЯ \"ФОНД ПОДДЕРЖКИ ПРЕДПРИНИМАТЕЛЬСТВА РЕСПУБЛИКИ ТАТАРСТАН\""
+        },
+        {
+          "dt_create": "15.03.2026 00:00:00",
+          "subject_inn": "1655497610",
+          "support_regnum": "49410486",
+          "support_form_code": "0400",
+          "support_kind_code": "0406",
+          "support_kind_value": "Консультационные услуги по мерам государственной поддержки",
+          "dt_support_begin": "17.02.2026 00:00:00",
+          "provider_organization": "НЕКОММЕРЧЕСКАЯ ОРГАНИЗАЦИЯ \"ГАРАНТИЙНЫЙ ФОНД РЕСПУБЛИКИ ТАТАРСТАН\""
+        },
+        {
+          "dt_create": "15.01.2026 00:00:00",
+          "subject_inn": "1655497610",
+          "support_regnum": "48988033",
+          "support_form_code": "0300",
+          "support_kind_code": "0302",
+          "support_kind_value": "Организация и проведение семинаров, тренингов, конференций, форумов, круглых столов, бизнес-игр",
+          "dt_support_begin": "10.11.2025 00:00:00",
+          "provider_organization": "НЕКОММЕРЧЕСКАЯ МИКРОКРЕДИТНАЯ КОМПАНИЯ \"ФОНД ПОДДЕРЖКИ ПРЕДПРИНИМАТЕЛЬСТВА РЕСПУБЛИКИ ТАТАРСТАН\""
+        }
+      ]
+    },
+    {
+      "inn": "7448171467",
+      "name": "Техноробот",
+      "source_url": "https://rmsp-pp.nalog.ru/search-proc.json?query=7448171467&mode=quick",
+      "http_status": 200,
+      "row_count": 1,
+      "received_count": 1,
+      "records": [
+        {
+          "dt_create": "15.01.2026 00:00:00",
+          "subject_inn": "7448171467",
+          "support_regnum": "48911051",
+          "support_form_code": "0600",
+          "support_kind_code": "0602",
+          "support_kind_value": "Экспертиза",
+          "support_value_1": 97500.0,
+          "dt_support_begin": "07.05.2025 00:00:00",
+          "provider_organization": "ФОНД РАЗВИТИЯ ПРЕДПРИНИМАТЕЛЬСТВА ЧЕЛЯБИНСКОЙ ОБЛАСТИ - ЦЕНТР \"МОЙ БИЗНЕС\""
+        }
+      ]
+    }
+  ],
+  "debt": [
+    {
+      "source_url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20261125-structure-20181201.zip",
+      "archive_bytes": 81260718,
+      "records_scanned": 944207,
+      "matches": [
+        {
+          "inn": "6311185330",
+          "source_url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20261125-structure-20181201.zip",
+          "source_member": "VO_OTKRDAN_6_9965_9965_20261125_78e0c365-0ddb-483b-9d5d-7b3385edbf60.xml",
+          "record_attributes": {
+            "ИдДок": "2e47489a-8b2e-4f5b-8fa4-7b358af0cef1",
+            "ДатаДок": "25.11.2026",
+            "ДатаСост": "01.11.2026"
+          },
+          "company_attributes": {
+            "НаимОрг": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ТЕСВЕЛ\"",
+            "ИННЮЛ": "6311185330"
+          },
+          "elements": [
+            {
+              "tag": "Документ",
+              "attributes": {
+                "ИдДок": "2e47489a-8b2e-4f5b-8fa4-7b358af0cef1",
+                "ДатаДок": "25.11.2026",
+                "ДатаСост": "01.11.2026"
+              },
+              "text": null
+            },
+            {
+              "tag": "СведНП",
+              "attributes": {
+                "НаимОрг": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ТЕСВЕЛ\"",
+                "ИННЮЛ": "6311185330"
+              },
+              "text": null
+            },
+            {
+              "tag": "СведНедоим",
+              "attributes": {
+                "НаимНалог": "Налог на добавленную стоимость",
+                "СумНедНалог": "947536.66",
+                "СумПени": "0.00",
+                "СумШтраф": "0.00",
+                "ОбщСумНедоим": "947536.66"
+              },
+              "text": null
+            },
+            {
+              "tag": "СведНедоим",
+              "attributes": {
+                "НаимНалог": "Страховые взносы",
+                "СумНедНалог": "1237044.38",
+                "СумПени": "0.00",
+                "СумШтраф": "0.00",
+                "ОбщСумНедоим": "1237044.38"
+              },
+              "text": null
+            },
+            {
+              "tag": "СведНедоим",
+              "attributes": {
+                "НаимНалог": "Суммы пеней",
+                "СумНедНалог": "0.00",
+                "СумПени": "5727.04",
+                "СумШтраф": "0.00",
+                "ОбщСумНедоим": "5727.04"
+              },
+              "text": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "procurement": {
+    "matched_contract": {
+      "reg_num": "1616503313626000061",
+      "purchase_number": "0358100011826000035",
+      "sign_date": "2026-09-15",
+      "price": "4020189.32",
+      "currency": "RUB",
+      "customer_name": "Донской государственный технический университет",
+      "supplier_inn": "5036173648",
+      "subject": "Приобретение оборудования промышленной робототехники для университета",
+      "eis_url": "https://zakupki.gov.ru/epz/contract/contractCard/common-info.html?reestrNumber=1616503313626000061"
+    }
+  }
+}

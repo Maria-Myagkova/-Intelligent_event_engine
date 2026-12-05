@@ -5,9 +5,9 @@ import type { DateRange } from './DateRangePicker'
 import { sourceUrl } from './api'
 import {
   actionFor, activityDate, dayAfter, dayKey, eventLabels, formatDay, formatStamp, laneLabels,
-  periodStart, radarStream, sourceStream,
+  periodStart, radarStream,
 } from './radarData'
-import type { EventCard, Lane, ManagerAction, Stream } from './radarData'
+import type { EventCard, ManagerAction, Stream } from './radarData'
 import { triggerCatalog } from './triggerCatalog'
 
 export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' | 'risk' | 'ok' }) {
@@ -19,7 +19,7 @@ export function eventLink(section: 'signals' | 'events', id: string) {
 }
 
 const byLatest = (first: EventCard, second: EventCard) => Date.parse(activityDate(second)) - Date.parse(activityDate(first))
-const eventName = (event: EventCard) => eventLabels[event.event_type] ?? 'Событие компании'
+const eventName = (event: EventCard) => eventLabels[event.event_type] ?? event.title
 
 type FeedState = {
   items: EventCard[]
@@ -32,11 +32,11 @@ function useFeed(streams: Stream[]) {
   const [state, setState] = useState<FeedState>({ items: [], offsets: [], pending: true, failed: false })
   const request = useRef<AbortController | null>(null)
 
-  const fetchPages = useCallback(async (offsets: (number | null)[], reset: boolean) => {
+  const fetchPages = useCallback(async (offsets: (number | null)[], reset: boolean, background = false) => {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
-    setState(current => ({
+    if (!background) setState(current => ({
       items: reset ? [] : current.items,
       offsets,
       pending: true,
@@ -50,7 +50,7 @@ function useFeed(streams: Stream[]) {
     if (controller.signal.aborted) return
 
     setState(current => {
-      const byId = new Map(current.items.map(item => [item.id, item]))
+      const byId = new Map((background && !results.some(result => result.status === 'rejected') ? [] : current.items).map(item => [item.id, item]))
       const next = results.map((result, index) => {
         if (result.status === 'rejected') return offsets[index]
         result.value?.items.forEach(item => byId.set(item.id, item))
@@ -68,8 +68,9 @@ function useFeed(streams: Stream[]) {
   const refresh = useCallback(() => fetchPages(streams.map(() => 0), true), [fetchPages, streams])
   useEffect(() => {
     void refresh()
-    return () => request.current?.abort()
-  }, [refresh])
+    const timer = window.setInterval(() => void fetchPages(streams.map(() => 0), false, true), 20_000)
+    return () => { window.clearInterval(timer); request.current?.abort() }
+  }, [refresh, fetchPages, streams])
 
   return {
     ...state,
@@ -102,12 +103,12 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const streams = useMemo(() => {
-    const since = periodStart(30, today)
-    return ['tender_awarded', 'contract_cancelled'].map(type => radarStream('ready', { since }, type))
+    const since = periodStart(121, today)
+    return [radarStream('ready', { since }, true)]
   }, [today])
   const feed = useFeed(streams)
   const signals = feed.items.flatMap<Signal>(event => {
-    const action = actionFor(event, today)
+    const action = actionFor(event)
     return action ? [{ event, action }] : []
   }).sort((a, b) => Number(b.action.urgent) - Number(a.action.urgent)
     || Number(b.action.kind === 'risk') - Number(a.action.kind === 'risk')
@@ -145,7 +146,7 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
               <option value="">Любой статус</option><option value="new">Новые</option><option value="active">В работе</option>
             </select>
           </span>
-          <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
+          <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить ленту</button>
         </div>
       </div>
       {visible.length > 0 && <div className="rm-columns rm-grid" aria-hidden="true">
@@ -173,21 +174,17 @@ export function Signals({ work, today }: { work: Set<string>; today: string }) {
   </section>
 }
 
-const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней']] as const
-const lanes: Lane[] = ['ready', 'review', 'market']
+const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней'], [120, 'За 120 дней']] as const
 
 export function Events({ today }: { today: string }) {
-  const [days, setDays] = useState<number>(1)
+  const [days, setDays] = useState<number>(120)
   const [range, setRange] = useState<DateRange | null>(null)
   const presetStart = periodStart(days, today)
   const since = range ? periodStart(1, range.from) : presetStart
   const until = dayAfter(range?.to ?? today)
   const streams = useMemo(() => {
     const bounds = { since, until }
-    return [
-      ...lanes.map(lane => radarStream(lane, bounds)),
-      sourceStream('eis', bounds), sourceStream('trudvsem', bounds), sourceStream('ervk', bounds),
-    ]
+    return [radarStream(null, bounds)]
   }, [since, until])
   const feed = useFeed(streams)
   const groups = new Map<string, EventCard[]>()
@@ -210,14 +207,14 @@ export function Events({ today }: { today: string }) {
       <div className="rm-inline">
         {range && <span className="rm-meta">{rangeLabel(range)}</span>}
         <span className="rm-meta" aria-live="polite">Показано {feed.items.length}</span>
-        <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить</button>
+        <button type="button" className="rm-secondary" disabled={feed.pending} onClick={() => void feed.refresh()}>Обновить ленту</button>
       </div>
     </div>
     <div className="rm-panel">
       {Array.from(groups, ([day, events]) => <section key={day} aria-label={day ? formatDay(day) : 'Без даты'}>
         <h2 className="rm-day">{day ? formatDay(day) : 'Дата отсутствует'}</h2>
         {events.map(event => {
-          const action = actionFor(event, today)
+          const action = actionFor(event)
           return <a key={event.id} href={eventLink('events', event.id)} className="rm-event">
             <span className="rm-stack"><strong>{eventName(event)}</strong>
               <span className="rm-meta">{event.subject} · {event.source.name} · {formatStamp(activityDate(event))}</span></span>
