@@ -98,7 +98,7 @@ function ShareDialog({ event, action }: {
   </>
 }
 
-function Sources({ event, action }: { event: EventCard; action: ManagerAction | null }) {
+function Sources({ event, action, refresh }: { event: EventCard; action: ManagerAction | null; refresh: () => void }) {
   const source = event.source
   const extraProofs = event.evidence?.filter(proof => proof.locator || proof.quote.trim() !== event.description.trim()) ?? []
   const extraRelease = source.release_url && !extraProofs.some(proof => proof.release_url === source.release_url)
@@ -150,6 +150,7 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
         <SourceLink url={item.url} />
       </div>)}
     </details>}
+    <CompanyHistory event={event} refresh={refresh} />
   </section>
 }
 
@@ -206,7 +207,6 @@ function HistoryEntries({ rows }: { rows: HistoryItem[] }) {
 }
 
 function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => void }) {
-  const [expanded, setExpanded] = useState(true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const check = event.company_check
@@ -238,14 +238,9 @@ function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => v
     } finally { setSending(false) }
   }
 
-  return <section className="rm-panel rm-company-history" aria-labelledby="company-history-title">
-    <div className="rm-history-header">
-      <h2 id="company-history-title">История компании</h2>
-      <button type="button" className="rm-history-toggle" aria-controls="company-history-content"
-        aria-expanded={expanded} aria-label={expanded ? 'Свернуть историю' : 'Развернуть историю'}
-        onClick={() => setExpanded(value => !value)}><span aria-hidden="true" /></button>
-    </div>
-    <div id="company-history-content" className="rm-history-content" hidden={!expanded}>
+  return <details className="rm-company-history">
+    <summary>История компании</summary>
+    <div className="rm-history-content">
       {(check?.enabled || check?.status && check.status !== 'idle') && <div className="rm-history-controls">
         {check.enabled && <button type="button" className="rm-secondary" disabled={checking || sending}
           onClick={() => void requestCheck()}>Проверить свежие данные</button>}
@@ -269,7 +264,7 @@ function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => v
         </li>)}</ul>
       </details>}
     </div>
-  </section>
+  </details>
 }
 
 export function EventDetail({ onClose, ...detail }: Parameters<typeof EventDetailBody>[0] & { onClose: () => void }) {
@@ -442,7 +437,6 @@ function EventDetailBody({ id, work, onWorkChange }: {
         <ShareDialog event={event} action={action} />
       </div>
     </section>
-    <Sources event={event} action={action} />
-    <CompanyHistory event={event} refresh={() => setAttempt(value => value + 1)} />
+    <Sources event={event} action={action} refresh={() => setAttempt(value => value + 1)} />
   </section>
 }
