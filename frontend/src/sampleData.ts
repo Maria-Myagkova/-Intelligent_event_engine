@@ -1,7 +1,5 @@
 import type { EventCard } from './radarData'
 
-export const sampleMode = new URLSearchParams(window.location.search).get('data') !== 'live'
-
 const companies = {
   takt: { name: 'ООО «Роботакт»', inn: '0000000101', category: 'small', okved_main: '28.99' },
   axis: { name: 'ООО «Ось и Цикл»', inn: '0000000102', category: 'small', okved_main: '28.99' },

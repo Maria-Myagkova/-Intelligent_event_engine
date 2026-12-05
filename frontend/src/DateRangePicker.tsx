@@ -10,7 +10,7 @@ const rangeFormatter = new Intl.DateTimeFormat('ru-RU', {
 const monthFormatter = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'full', timeZone: 'UTC' })
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-const periods = [[1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней']] as const
+const periods = [[0, 'За всё время'], [1, 'Сегодня'], [7, 'За 7 дней'], [30, 'За 30 дней']] as const
 export type PeriodDays = (typeof periods)[number][0]
 
 function rangeLabel({ from, to }: DateRange) {

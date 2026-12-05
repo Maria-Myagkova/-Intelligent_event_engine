@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { sourceUrl } from './api'
-import { Badge, eventLink } from './Radar'
-import { actionFor, eventLabels, formatDay, formatStamp, isSourceRecord, laneLabels, loadEvent } from './radarData'
-import type { EventCard, ManagerAction, Proof } from './radarData'
+import { Badge } from './Radar'
+import { actionFor, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
+import type { DataMode, EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
@@ -41,18 +41,19 @@ function SourceFacts({ facts }: { facts: EventCard['display_facts'] }) {
   </details>
 }
 
-function ShareDialog({ event, action }: {
+function ShareDialog({ event, action, mode }: {
   event: EventCard
   action: ManagerAction | null
+  mode: DataMode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const summaryField = useRef<HTMLTextAreaElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
-  const link = new URL(eventLink(event.id), window.location.href).href
+  const link = new URL(radarLink('events', event.id, mode), window.location.href).href
   const note = [
     `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
-    eventLabels[event.event_type] ?? 'Событие компании',
+    eventName(event),
     action && `${action.rule.product}. ${action.next}\n${action.importance} важность. ${action.urgency}.\n${action.rule.id} — ${action.rule.name}`,
     event.description,
     [event.source.name, event.source.published_at && formatStamp(event.source.published_at), sourceUrl(event.source.url)].filter(Boolean).join(' · '),
@@ -106,9 +107,7 @@ function Sources({ event, action }: { event: EventCard; action: ManagerAction | 
       {event.source.source_as_of && ` · Данные на ${formatDay(event.source.source_as_of)}`}
       {event.period && event.period !== event.source.source_as_of && ` · Период события ${formatDay(event.period)}`}
     </p>
-    {isSourceRecord(event.id)
-      ? <p className="rm-record-text">{event.description}</p>
-      : event.description && <blockquote>{event.description}</blockquote>}
+    {event.description && <blockquote>{event.description}</blockquote>}
     <SourceLink url={event.source.url} label={event.source.name === 'ЕИС' ? 'Открыть запись в ЕИС' : 'Открыть публикацию'} />
     {action && <div className="rm-proof-rules">
       <h3>Сработавший триггер</h3>
@@ -227,11 +226,12 @@ function WorkOutcome({ work, onReopen }: { work: CompletedWork; onReopen: () => 
   </section>
 }
 
-function EventDetailBody({ id, work, onWorkChange, today }: {
+function EventDetailBody({ id, work, onWorkChange, today, mode }: {
   id: string
   work?: EventWork
   onWorkChange: (value: EventWork | null) => void
   today: string
+  mode: DataMode
 }) {
   const [event, setEvent] = useState<EventCard | null>(null)
   const [error, setError] = useState('')
@@ -241,13 +241,13 @@ function EventDetailBody({ id, work, onWorkChange, today }: {
   useEffect(() => {
     const request = new AbortController()
     setError('')
-    void loadEvent(id, request.signal).then(result => {
+    void loadEvent(id, request.signal, mode).then(result => {
       if (!request.signal.aborted) setEvent(result)
     }).catch(error => {
       if (!request.signal.aborted) setError(error instanceof Error ? error.message : 'Не удалось открыть карточку')
     })
     return () => request.abort()
-  }, [id, attempt])
+  }, [id, attempt, mode])
 
   if (!event) return <section className="rm-case">
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
@@ -259,7 +259,7 @@ function EventDetailBody({ id, work, onWorkChange, today }: {
   </section>
 
   const action = actionFor(event, today)
-  const title = eventLabels[event.event_type] ?? 'Событие компании'
+  const title = eventName(event)
   const holder = event.inn && event.subject === `ИНН ${event.inn}`
     ? event.subject : [event.subject, event.inn && `ИНН ${event.inn}`].filter(Boolean).join(' · ')
 
@@ -279,7 +279,7 @@ function EventDetailBody({ id, work, onWorkChange, today }: {
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
     <section className="rm-panel rm-case-action" aria-labelledby="action-title">
       <span className="rm-meta">{action?.kind === 'offer' ? 'Что предложить' : 'Следующий шаг'}</span>
-      <h2 id="action-title">{action?.kind === 'risk' ? 'Проверить контрактный риск'
+      <h2 id="action-title">{action?.kind === 'risk' ? 'Проверить риск компании'
         : action?.rule.product ?? (event.lane === 'review' ? 'Уточнить событие и реквизиты'
           : event.lane === 'market' ? 'Оценить применимость публикации' : 'Проверить основания для предложения')}</h2>
       {action
@@ -288,14 +288,21 @@ function EventDetailBody({ id, work, onWorkChange, today }: {
           ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация.'
             : 'Откройте источник и проверьте, достаточно ли данных для продуктового правила.'}</p>}
-      {action?.kind === 'risk' && <p className="rm-case-timing">{action.rule.product}.</p>}
+      {action?.products.length ? <ol className="rm-products">
+        {action.products.map(product => <li key={product.id}>
+          <strong>{product.name}</strong><p>{product.reason}</p>
+          <p className="rm-meta">{product.check}</p><SourceLink url={product.url} label="Условия продукта ПСБ" />
+        </li>)}
+      </ol> : action?.kind === 'risk' && <p className="rm-case-timing">{action.rule.product}.</p>}
       <div className="rm-inline">
         {!completed && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'}
           onClick={() => onWorkChange(active ? null : { status: 'active' })}>
           {active ? 'Вернуть в новые' : 'Взять в работу'}
         </button>}
         {!completed && <CompletionForm event={event} title={title} onComplete={onWorkChange} />}
-        <ShareDialog event={event} action={action} />
+        {mode !== 'sample' && (event.inn || event.synthetic_company_id) && <a className="rm-secondary rm-scoring-link"
+          href={radarLink('scoring', event.synthetic_company_id ?? event.inn ?? undefined, mode)}>Скоринг компании</a>}
+        <ShareDialog event={event} action={action} mode={mode} />
       </div>
     </section>
     <Sources event={event} action={action} />
