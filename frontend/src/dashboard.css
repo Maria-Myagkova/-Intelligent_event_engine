@@ -131,19 +131,3 @@
   #radar-manager .rm-graph-result { grid-template-columns:minmax(0,1fr); }
   #radar-manager .rm-graph-result-meta { display:flex; flex-wrap:wrap; align-items:center; }
 }
-
-#radar-manager .rm-ml { margin-block: 16px; }
-#radar-manager .rm-ml-select { display: grid; gap: 6px; min-width: 0; max-width: 100%; }
-#radar-manager .rm-ml-select select {
-  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control);
-  color: inherit; background: var(--white); font: inherit;
-}
-#radar-manager .rm-ml-table-wrap { overflow-x: auto; margin-block: 12px; }
-#radar-manager .rm-ml-table { width: 100%; border-collapse: collapse; text-align: left; }
-#radar-manager .rm-ml-table th,
-#radar-manager .rm-ml-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
-#radar-manager .rm-ml-table thead { background-color: var(--soft); }
-#radar-manager .rm-ml-table tr > :last-child { text-align: right; }
-#radar-manager .rm-ml-pagination { margin-block: 12px; }
-#radar-manager .rm-ml-benchmark { margin-top: 16px; }
-#radar-manager .rm-ml-benchmark p { margin: 8px 0; }

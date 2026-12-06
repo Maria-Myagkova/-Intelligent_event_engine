@@ -1,5 +1,4 @@
 import { DateRangePicker } from './DateRangePicker'
-import { MlDashboard } from './MlResults'
 import type { DateRange } from './DateRangePicker'
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from './Radar'
@@ -258,7 +257,6 @@ export function Dashboard({ today, work }: { today: string; work: ReadonlyMap<st
         </ol> : <p className="rm-meta">За этот период нет событий с указанным триггером.</p>)}
       </section>
     </div>
-    <MlDashboard />
     <TriggerGraph events={all.events} pending={all.pending} />
     <p className="rm-meta rm-dashboard-status">Период с {formatDay(since)} по {formatDay(range?.to ?? today)}</p>
   </section>
