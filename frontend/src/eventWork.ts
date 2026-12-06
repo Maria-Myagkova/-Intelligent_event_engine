@@ -10,9 +10,10 @@ export type EventWork = { status: 'active' } | CompletedWork
 
 export const workKey = 'psb-radar.work.v2'
 
-function readEntries(legacyKey: string): Map<string, EventWork> {
-  const saved = localStorage.getItem(legacyKey.replace(/\.v1$/, '.v2'))
+function readEntries(key: string, legacyKey?: string): Map<string, EventWork> {
+  const saved = localStorage.getItem(key)
   if (saved === null) {
+    if (!legacyKey) return new Map()
     const legacy: unknown = JSON.parse(localStorage.getItem(legacyKey) ?? '[]')
     return new Map(
       (Array.isArray(legacy) ? legacy : [])
@@ -37,11 +38,12 @@ function readEntries(legacyKey: string): Map<string, EventWork> {
   return work
 }
 
-export function readWork(): Map<string, EventWork> | null {
+export function readWork(key = workKey): Map<string, EventWork> | null {
   try {
-    const unified = readEntries('psb-radar.work.v1')
+    if (key !== workKey) return readEntries(key)
+    const unified = readEntries(workKey, 'psb-radar.work.v1')
     if (localStorage.getItem(workKey) !== null) return unified
-    return new Map([...readEntries('psb-radar.work.sample.v1'), ...unified])
+    return new Map([...readEntries('psb-radar.work.sample.v2', 'psb-radar.work.sample.v1'), ...unified])
   } catch {
     return null
   }

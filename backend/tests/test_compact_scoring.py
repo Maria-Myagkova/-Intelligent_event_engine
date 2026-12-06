@@ -40,7 +40,7 @@ def test_preview_reloads_registered_rule_without_refitting(configured_scoring, t
     checksum = sha256(model_path.read_bytes()).digest()
     root = "/api/v1/radar/priority"
     case = example(bundle, "manual_contract_case.json")
-    with TestClient(create_app(tmp_path / "mvp", live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path / "mvp", live=False, access_enabled=False, seed=False)) as client:
         before = client.post(f"{root}/preview", json=case).json()
         assert before["model_count"] == 4 and len(before["triggers"]) == 113
         assert before["priority"]["opportunity"]["score_1_100"] == 54
@@ -73,7 +73,7 @@ def test_manual_rule_uses_live_contract_and_keeps_source_evidence(configured_sco
     priority.load_scorer(str(bundle)).add_trigger(example(bundle, "T114.json"))
     company = seed_companies()["6311185330"]
     today = datetime.now(MSK).date().isoformat()
-    with TestClient(create_app(tmp_path / "mvp", live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path / "mvp", live=False, access_enabled=False, seed=False)) as client:
         store = client.app.state.store
         store.update_company(company)
         store.add(Event("signed", "contract_signed", "Профильный контракт", "Поставка оборудования", "ЕИС",
@@ -96,7 +96,7 @@ def test_manual_rule_uses_live_contract_and_keeps_source_evidence(configured_sco
 
 
 def test_compact_replay_matches_archived_score(configured_scoring, tmp_path):
-    with TestClient(create_app(tmp_path / "mvp", live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path / "mvp", live=False, access_enabled=False, seed=False)) as client:
         base = "/api/v1/radar/priority/synthetic"
         listing = client.get(base, params={"cohort": "test", "limit": 1})
         assert listing.status_code == 200

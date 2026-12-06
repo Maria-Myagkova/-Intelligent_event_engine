@@ -14,7 +14,7 @@ from backend.mvp.sources import MATERIALS, contract_events, debt_elements, news_
 from backend.mvp.store import Store
 
 def test_real_evidence_and_ranking(tmp_path):
-    with TestClient(create_app(tmp_path, live=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False)) as client:
         assert client.get("/health").json()["companies"] >= 6
         events = [*client.get("/api/v1/radar/events", params={"query": "Роботех"}).json()["items"],
                   *client.get("/api/v1/radar/events", params={"query": "Тесвел"}).json()["items"],
@@ -42,7 +42,7 @@ def test_real_evidence_and_ranking(tmp_path):
 
 def test_new_fns_release_to_notification_and_restart(tmp_path):
     fixture = json.loads((MATERIALS / "observations.json").read_text(encoding="utf8"))["debt"][0]
-    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False, seed=False)) as client:
         store = client.app.state.store
         companies = seed_companies()
         for company in companies.values():
@@ -59,7 +59,7 @@ def test_new_fns_release_to_notification_and_restart(tmp_path):
         assert notice["inn"] == "6311185330"
         assert client.get(f"/api/v1/radar/events/{notice['event_id']}").json()["action"]["kind"] == "risk"
         assert client.post("/api/v1/radar/notifications/read", params={"through": notice["id"]}).status_code == 200
-    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False, seed=False)) as client:
         assert client.get("/api/v1/radar/notifications").json()["unread"] == 0
         assert len(client.get("/api/v1/radar/notifications").json()["items"]) == 1
 
@@ -135,7 +135,7 @@ def test_scheduler_retries_and_delivers_new_article(tmp_path):
         scheduler.close()
 
 def test_support_partial_is_not_a_success(tmp_path):
-    with TestClient(create_app(tmp_path, live=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False)) as client:
         store = client.app.state.store
         transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"rowCount": 23, "data": []}))
         with httpx.Client(transport=transport) as http:

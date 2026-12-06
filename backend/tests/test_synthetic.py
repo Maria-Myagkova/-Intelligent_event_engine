@@ -32,7 +32,7 @@ def test_synthetic_snapshots_are_filtered_and_stay_out_of_the_live_feed(tmp_path
          'available_at': '2026-12-03'},
     ]}))
 
-    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False, seed=False)) as client:
         base = '/api/v1/radar/priority/synthetic'
         listing = client.get(base, params={'cohort': 'test', 'query': 'syn-psb'}).json()
         assert listing['total'] == 1
@@ -75,7 +75,7 @@ def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, 
     monkeypatch.setenv('RADAR_SCORING_DIR', str(tmp_path))
     monkeypatch.setattr(main, 'synthetic_feed', lambda directory: feed)
 
-    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False, seed=False)) as client:
         path = '/api/v1/radar/events'
         query = {'mode': 'synthetic'}
         assert client.get(path).json()['total'] == 0

@@ -33,7 +33,7 @@ $env:PYTHONPATH = $scoringBundle
 $taskDotEnv = Join-Path $taskRoot '.env'
 if (Test-Path -LiteralPath $taskDotEnv) {
     Get-Content -LiteralPath $taskDotEnv | ForEach-Object {
-        if ($_ -match '^\s*(LLM_API_KEY|LLM_BASE_URL|LLM_MODEL)=(.*)$') {
+        if ($_ -match '^\s*(LLM_API_KEY|LLM_BASE_URL|LLM_MODEL|RADAR_ADMIN_KEY|RADAR_SECURE_COOKIE)=(.*)$') {
             $settingName = $Matches[1]
             if (-not [Environment]::GetEnvironmentVariable($settingName, 'Process')) {
                 [Environment]::SetEnvironmentVariable($settingName, $Matches[2].Trim().Trim('"').Trim("'"), 'Process')

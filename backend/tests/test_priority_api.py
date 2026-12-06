@@ -21,7 +21,7 @@ def test_company_scoring_requires_matching_evidence(tmp_path, monkeypatch):
         return {"priority": {}, "provenance": provenance}
 
     monkeypatch.setattr(priority, "calculate", score)
-    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False, seed=False)) as client:
         store = client.app.state.store
         store.update_company(company)
         store.update_company(other)
@@ -71,7 +71,7 @@ def test_demo_is_separate_from_real_feed(tmp_path, monkeypatch):
     }]), encoding="utf-8")
     monkeypatch.setenv("RADAR_SCORING_DIR", str(tmp_path))
     monkeypatch.setattr(priority, "calculate", lambda case, directory, provenance: {"provenance": provenance})
-    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False, seed=False)) as client:
         assert client.get("/api/v1/radar/priority/demos").json()[0]["id"] == 0
         assert client.get("/api/v1/radar/priority/demos/0").json()["provenance"] == "synthetic_demo"
         assert client.get("/api/v1/radar/events").json()["total"] == 0

@@ -12,7 +12,7 @@ from backend.mvp.store import Store, timeline
 
 
 def test_existing_company_card_exposes_independent_sources(tmp_path):
-    with TestClient(create_app(tmp_path, live=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False)) as client:
         key = 'news:b2e8e71a71601b1da1963e0d'
         card = client.get(f'/api/v1/radar/events/{key}').json()
         assert card['inn'] == '5905062274'

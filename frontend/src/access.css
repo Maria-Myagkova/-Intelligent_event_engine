@@ -1,0 +1,43 @@
+#radar-manager.rm-access {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  place-items:center;
+  padding:24px 16px;
+  background:radial-gradient(ellipse at 22% 18%,#e8dfff,transparent 58%),var(--lav);
+}
+
+#radar-manager .rm-access-card {
+  width:min(100%,460px);
+  margin:0;
+  padding:clamp(22px,5vw,38px);
+  display:grid;
+  gap:22px;
+  box-shadow:0 16px 50px #2e1c7912;
+}
+
+#radar-manager .rm-access-card .rm-brand, #radar-manager .rm-admin-header .rm-brand {padding:0}
+#radar-manager .rm-access-intro h1 {font-size:clamp(30px,5vw,38px);text-wrap:initial}
+#radar-manager .rm-access-intro p {color:var(--muted);margin-top:8px}
+#radar-manager .rm-access-form {display:grid;gap:12px}
+#radar-manager :is(.rm-access-form,.rm-admin-form,.rm-admin-issued) label {display:grid;gap:6px;font-weight:var(--weight-label)}
+#radar-manager :is(.rm-access-form,.rm-admin-form,.rm-admin-issued) input {width:100%;margin:0;font-weight:var(--weight-body)}
+#radar-manager .rm-access-link {justify-self:start;color:var(--violet-deep);font-size:var(--caption-size)}
+#radar-manager :is(.rm-access-card,.rm-admin-panel) [role="alert"] {color:var(--berry);font-size:var(--caption-size)}
+#radar-manager .rm-session-actions {display:grid;gap:8px}
+#radar-manager .rm-session-actions .rm-secondary {min-height:38px;text-align:center}
+#radar-manager :is(.rm-session-actions,.rm-admin-header) a.rm-secondary {display:inline-grid;place-items:center;text-decoration:none}
+
+#radar-manager.rm-admin {display:block}
+#radar-manager.rm-admin .rm-admin-main {max-width:920px;display:grid;gap:20px}
+#radar-manager .rm-admin-header {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+#radar-manager .rm-admin-panel {display:grid;gap:14px;padding:clamp(16px,4vw,24px);overflow-wrap:anywhere}
+#radar-manager .rm-admin-form {display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+#radar-manager .rm-admin-form label {flex:1 1 260px;min-width:0}
+#radar-manager .rm-admin-issued {display:grid;justify-items:start;gap:9px;background:var(--soft);padding:14px 16px;border-radius:var(--radius-control);min-width:0}
+#radar-manager .rm-admin-issued label {width:100%;min-width:0}
+#radar-manager .rm-admin-keys {list-style:none;padding:0;margin:0}
+#radar-manager .rm-admin-keys li {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-block:10px}
+
+@media (max-width:720px) {
+  #radar-manager .rm-session-actions {display:flex;align-items:center;flex-wrap:wrap}
+}

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { Catalog, Events, History } from './Radar'
 import { Dashboard } from './Dashboard'
 import { EventDetail } from './EventDetail'
+import { Access } from './Access'
+import type { SignedIn } from './Access'
 import { dayKey, radarLink } from './radarData'
 import { readWork, workKey } from './eventWork'
 import type { EventWork } from './eventWork'
@@ -28,10 +30,11 @@ function readRoute(hash = window.location.hash): Route {
   }
 }
 
-function App() {
+function App({ session, exit }: { session: SignedIn; exit: () => void }) {
+  const storageKey = session.role === 'admin' ? workKey : `${workKey}:${session.actor}`
   const [route, setRoute] = useState(readRoute)
   const [visitedFeed, setVisitedFeed] = useState(route.section === 'events')
-  const [work, setWork] = useState(() => readWork() ?? new Map<string, EventWork>())
+  const [work, setWork] = useState(() => readWork(storageKey) ?? new Map<string, EventWork>())
   const [today, setToday] = useState(() => dayKey())
   const [storageAvailable, setStorageAvailable] = useState(true)
   useEffect(() => {
@@ -43,8 +46,8 @@ function App() {
       if (previous !== next.section) window.scrollTo(0, 0)
     }
     function syncWork(event: StorageEvent) {
-      if (event.key === workKey || event.key === null) {
-        const next = readWork()
+      if (event.key === storageKey || event.key === null) {
+        const next = readWork(storageKey)
         if (next) setWork(next)
       }
     }
@@ -56,14 +59,14 @@ function App() {
       window.removeEventListener('storage', syncWork)
       window.clearInterval(timer)
     }
-  }, [])
+  }, [storageKey])
 
   function updateWork(id: string, value: EventWork | null) {
-    const next = (storageAvailable && readWork()) || new Map(work)
+    const next = (storageAvailable && readWork(storageKey)) || new Map(work)
     if (value) next.set(id, value)
     else next.delete(id)
     try {
-      localStorage.setItem(workKey, JSON.stringify(Array.from(next)))
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(next)))
       setStorageAvailable(true)
     } catch {
       setStorageAvailable(false)
@@ -91,6 +94,11 @@ function App() {
           <span className="rm-nav-icon" data-icon={icon} aria-hidden="true" />{label}
         </a>)}
       </nav>
+      <div className="rm-session-actions">
+        {session.role === 'demo' && <span className="rm-meta">Демо · публичные данные</span>}
+        {session.role === 'admin' && <a className="rm-secondary" href="#admin">Ключи доступа</a>}
+        <button className="rm-secondary" type="button" onClick={exit}>{session.role === 'demo' ? 'Войти по ключу' : 'Выйти'}</button>
+      </div>
       <div className="rm-segment"><span>Сегмент</span><strong>Робототехника, автоматизация и приборостроение</strong></div>
     </aside>
     <main className="rm-main">
@@ -114,4 +122,6 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Access>{(session, exit) =>
+  <App key={`${session.role}:${session.actor}`} session={session} exit={exit} />
+}</Access>)

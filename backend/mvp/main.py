@@ -7,6 +7,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 
+from .access import AccessStore, protect_api, router as access_router
 from .ingestion import Collector, Scheduler, add_seeds
 from .priority import router as priority_router, scoring_directory
 from .store import Store
@@ -15,17 +16,26 @@ from .synthetic_feed import combined_card, combined_page, synthetic_feed
 
 ROOT = Path(__file__).resolve().parents[2]
 
-def create_app(folder=None, live=None, seed=True, frontend=None):
+def create_app(folder=None, live=None, seed=True, frontend=None, *, access_enabled=True,
+               admin_key=None, secure_cookie=None):
     if folder is None:
         folder = Path(os.getenv("MVP_DATA_DIR", ROOT / "data" / "mvp"))
     if live is None:
         live = os.getenv("MVP_LIVE", "1") == "1"
+    if admin_key is None:
+        admin_key = os.getenv('RADAR_ADMIN_KEY', '').strip()
+    if secure_cookie is None:
+        secure_cookie = os.getenv('RADAR_SECURE_COOKIE', '0') == '1'
 
     @asynccontextmanager
     async def lifespan(api):
         store = api.state.store = Store(Path(folder))
         if seed:
             add_seeds(store)
+        if access_enabled:
+            api.state.access = AccessStore(store, admin_key, secure_cookie)
+            api.state.demo_store = Store(Path(folder) / 'demo')
+            add_seeds(api.state.demo_store)
         scheduler = api.state.scheduler = Scheduler(Collector(store), int(os.getenv("MVP_POLL_SECONDS", "0")))
         if live:
             scheduler.start()
@@ -35,9 +45,20 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
             scheduler.close()
 
     api = FastAPI(title="ПСБ Радар · Пилот робототехники", lifespan=lifespan)
+    if access_enabled:
+        api.middleware('http')(protect_api)
+        api.include_router(access_router)
+
+    def demo_request(request):
+        return getattr(request.state, 'demo', False)
+
+    def event_store(request):
+        return request.app.state.demo_store if demo_request(request) else request.app.state.store
 
     @api.get("/health")
     def health(request: Request):
+        if access_enabled:
+            return {'ok': True}
         return {"ok": True, "live": live, "companies": sum(c.active for c in request.app.state.store.companies().values())}
 
     @api.get("/api/v1/radar/synthetic/clock")
@@ -49,12 +70,14 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
                signals: bool = False, since: str | None = None, until: str | None = None,
                mode: Literal["real", "synthetic", "mixed"] = "real", query: str = Query("", max_length=80),
                limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+        if demo_request(request):
+            mode = 'real'
         if mode == "synthetic":
             return synthetic_feed(scoring_directory()).page(
                 lane=lane, event_type=event_type, signals=signals, since=since, until=until,
                 query=query, offset=offset, limit=limit,
             )
-        entries = request.app.state.store.events(lane, event_type, signals)
+        entries = event_store(request).events(lane, event_type, signals)
         return combined_page(
             synthetic_feed(scoring_directory()) if mode == 'mixed' and os.getenv('RADAR_SCORING_DIR') else None,
             entries, lane=lane, event_type=event_type, signals=signals,
@@ -63,21 +86,24 @@ def create_app(folder=None, live=None, seed=True, frontend=None):
 
     @api.get("/api/v1/radar/events/{key}")
     def event(key: str, request: Request, mode: Literal["real", "synthetic", "mixed"] = "real"):
+        demo = demo_request(request)
+        if demo:
+            mode = 'real'
         if mode == "synthetic" or (mode == "mixed" and key.startswith("synthetic:")):
             entry = synthetic_feed(scoring_directory()).detail(key)
             if entry is not None and mode == "mixed":
                 entry = combined_card(entry)
         else:
-            entry = request.app.state.store.event(key)
+            entry = event_store(request).event(key)
         if not entry:
             raise HTTPException(404, "Событие не найдено")
         if 'company_check' in entry:
-            entry['company_check']['enabled'] = live and entry['identity']['status'] == 'verified'
+            entry['company_check']['enabled'] = live and not demo and entry['identity']['status'] == 'verified'
         return entry
 
     @api.get("/api/v1/radar/companies/{inn}/history")
     def company_history(inn: str, request: Request):
-        history = request.app.state.store.company_history(inn)
+        history = event_store(request).company_history(inn)
         if history is None:
             raise HTTPException(404, 'Компания отсутствует в справочнике действующих МСП пилота')
         return {'items': history}

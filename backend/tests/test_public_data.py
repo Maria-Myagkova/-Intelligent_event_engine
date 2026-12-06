@@ -52,7 +52,7 @@ def test_missing_debt_record_does_not_become_a_zero_balance():
 
 
 def test_public_card_links_to_fns_page_with_original_evidence(tmp_path):
-    with TestClient(create_app(tmp_path, live=False)) as client:
+    with TestClient(create_app(tmp_path, live=False, access_enabled=False)) as client:
         params = {'query': '6311185330', 'event_type': 'tax_debt'}
         entry = client.get('/api/v1/radar/events', params=params).json()['items'][0]
         page = 'https://www.nalog.gov.ru/opendata/7707329152-debtam/'
@@ -69,7 +69,7 @@ def test_public_card_links_to_fns_page_with_original_evidence(tmp_path):
 
 
 def test_real_backfill_available_on_empty_database(tmp_path):
-    with TestClient(create_app(Path(tmp_path), live=False)) as client:
+    with TestClient(create_app(Path(tmp_path), live=False, access_enabled=False)) as client:
         feed = client.get('/api/v1/radar/events', params={'query': 'сварк', 'limit': 100}).json()
         assert feed['total'] > 0
         assert all(not row.get('synthetic_company_id') and row['source']['url'] for row in feed['items'])
