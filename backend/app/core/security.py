@@ -147,7 +147,11 @@ async def protect_api(request, call_next):
         if target.scheme not in {'http', 'https'} or (target.netloc != request.url.netloc and not configured_origin):
             return JSONResponse({'detail': 'Запрос с другого сайта отклонён.'}, status_code=403)
     access = request.app.state.access
-    session = request.state.session = access.session(request)
+    # The public, read-only demo also works when an embedded browser blocks cookies.
+    session = request.state.session = (
+        {'role': 'demo', 'key_id': None, 'label': None}
+        if request.headers.get('x-radar-demo') == '1' else access.session(request)
+    )
     role = session['role'] if session else 'anonymous'
     request.state.demo = role == 'demo'
     if path not in PUBLIC_ACCESS:

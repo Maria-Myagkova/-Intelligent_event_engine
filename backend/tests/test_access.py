@@ -83,3 +83,13 @@ def test_configured_public_origin_works_behind_reverse_proxy(tmp_path, monkeypat
         assert client.post(f'{ACCESS}/demo', headers={'Origin': 'https://radar.example.com'}).status_code == 200
         assert client.post(f'{ACCESS}/demo', headers={'Origin': 'https://other.example.com'}).status_code == 403
         assert client.post(f'{ACCESS}/demo', headers={'Origin': 'https://radar.example.com.evil.test'}).status_code == 403
+
+
+def test_public_demo_without_cookies_stays_read_only(tmp_path):
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        headers = {'X-Radar-Demo': '1'}
+        assert client.get(f'{ACCESS}/session', headers=headers).json()['role'] == 'demo'
+        assert client.get(EVENTS, headers=headers).json()['total'] >= 50
+        assert client.get(f'{ACCESS}/keys', headers=headers).status_code == 403
+        assert client.post('/api/v1/radar/refresh', headers=headers).status_code == 403
+        assert client.get(EVENTS).status_code == 401
