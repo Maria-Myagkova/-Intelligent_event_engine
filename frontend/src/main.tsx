@@ -111,7 +111,7 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
       {route.section === 'history' && <History work={work}
         onOpen={id => setRoute({ section: 'history', id })} />}
       {route.id && (route.section === 'events' || route.section === 'history') && (
-        <EventDetail key={route.id} id={route.id}
+        <EventDetail key={route.id} id={route.id} showMl={session.role !== 'demo'}
           work={work.get(route.id)} onWorkChange={value => updateWork(route.id!, value)} onClose={closeDetail} />
       )}
       {route.section === 'catalog' && <Catalog groupId={route.id} onGroupChange={id => {

@@ -18,6 +18,7 @@ SESSION_SECONDS = 8 * 60 * 60
 PREFIX = '/api/v1/access'
 PUBLIC_ACCESS = {f'{PREFIX}/{action}' for action in ('session', 'login', 'demo', 'logout')}
 DEMO_READ = re.compile(r'/api/v1/radar/(?:events(?:/[^/]+)?|companies/\d{10,12}/history)')
+DEMO_ML_READ = {f'/api/v1/radar/ml/{path}' for path in ('benchmark', 'trigger-benchmark', 'fns-queue')}
 
 
 def digest(value):
@@ -205,7 +206,7 @@ async def protect_api(request, call_next):
             return JSONResponse({'detail': 'Войдите по ключу или откройте демо.'}, status_code=401)
         if path.startswith(f'{PREFIX}/keys') and role != 'admin':
             return JSONResponse({'detail': 'Требуется доступ администратора.'}, status_code=403)
-        if role == 'demo' and (request.method != 'GET' or not DEMO_READ.fullmatch(path)):
+        if role == 'demo' and (request.method != 'GET' or not (DEMO_READ.fullmatch(path) or path in DEMO_ML_READ)):
             return JSONResponse({'detail': 'В демо доступны лента и карточки из публичного среза.'}, status_code=403)
     response = await call_next(request)
     response.headers['Cache-Control'] = 'no-store'

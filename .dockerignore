@@ -2,6 +2,8 @@
 .venv
 .codex-tmp
 data
+!ml/final/data/market_text_examples.csv
+ml/final/private
 ml/early-signals/*
 !ml/early-signals/PSB_early_signals.zip
 frontend/node_modules

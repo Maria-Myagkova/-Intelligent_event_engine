@@ -54,6 +54,9 @@ def test_demo_uses_public_snapshot_and_blocks_mutations(tmp_path):
         assert client.get(f'{EVENTS}/employee-only').status_code == 404
         assert client.get('/api/v1/radar/companies/5905062274/history').status_code == 200
         assert client.get('/api/v1/radar/notifications').status_code == 403
+        assert client.get('/api/v1/radar/ml/benchmark').status_code == 200
+        assert client.get('/api/v1/radar/ml/trigger-benchmark').json()['target_count'] == 113
+        assert client.post('/api/v1/radar/ml/publication', json={'title': 'Новости робототехники'}).status_code == 403
         assert client.post('/api/v1/radar/refresh').status_code == 403
         assert client.post('/api/v1/radar/company-checks/employee-only').status_code == 403
         assert client.get(f'{ACCESS}/keys').status_code == 403

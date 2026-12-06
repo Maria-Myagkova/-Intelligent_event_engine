@@ -25,12 +25,16 @@ SEED = 98431
 
 
 def load_panel(legacy, triggers):
-    with np.load(legacy / "data" / "point_in_time_inputs.npz") as inputs:
+    return load_panel_files(legacy / "data" / "point_in_time_inputs.npz", legacy / "data" / "future_outcomes.npz", triggers)
+
+
+def load_panel_files(input_file, outcome_file, triggers):
+    with np.load(input_file, allow_pickle=False) as inputs:
         if (list(inputs["trigger_ids"]) != [t.id for t in triggers] or list(inputs["feature_names"]) != list(FIELDS)
                 or list(inputs["sector_names"]) != list(SECTORS) or list(inputs["split_names"]) != list(SPLITS)):
             raise ValueError("The previous panels and compact catalog use different schemas")
         panel = Panel(**{name: inputs[name] for name in Panel.__annotations__})
-    with np.load(legacy / "data" / "future_outcomes.npz") as future:
+    with np.load(outcome_file, allow_pickle=False) as future:
         if not np.array_equal(panel.company, future["company"]) or not np.array_equal(panel.cutoff, future["cutoff"]):
             raise ValueError("The input and target panels are unaligned")
         outcomes = Outcomes(future["trigger_day"], future["financing_need_day"], future["adverse_event_day"])

@@ -1,0 +1,3 @@
+﻿phase,ensemble,companies,precision_at_5pct_delta,ci95_lower,ci95_upper,bootstrap_replicates
+test,LightGBM + CatBoost (50%),4800,0.001880530973451311,-0.0001668510324483736,0.0035610250737463096,500
+stress,LightGBM + CatBoost (50%),3400,0.0007808433107756446,-0.0015369599167100434,0.0024986985944820406,500

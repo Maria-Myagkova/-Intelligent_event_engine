@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .access import AccessStore, protect_api, router as access_router
 from .ingestion import Collector, Scheduler, add_seeds
+from .ml import router as ml_router
 from .priority import router as priority_router, scoring_directory
 from .store import Store
 from .synthetic import router as synthetic_router
@@ -143,6 +144,7 @@ def create_app(folder=None, live=None, seed=True, frontend=None, *, access_enabl
         return {"queued": True}
 
     api.include_router(priority_router)
+    api.include_router(ml_router)
     api.include_router(synthetic_router)
 
     dist = Path(frontend) if frontend else ROOT / "frontend" / "dist"

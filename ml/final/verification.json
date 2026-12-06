@@ -1,0 +1,83 @@
+{
+  "status": "passed",
+  "jupyter_runs": [
+    {
+      "run": 1,
+      "input": "independent clean copy of repository notebook",
+      "executed_code_cells": 17,
+      "errors": 0
+    },
+    {
+      "run": 2,
+      "input": "independent clean copy of repository notebook",
+      "executed_code_cells": 17,
+      "errors": 0
+    }
+  ],
+  "notebook_code_sha256": "98fe1bda791d90e7219eb009bb49fbab9290b1ac486082a36f619af6ebd938e5",
+  "matching_csv_tables": 25,
+  "matching_csv_names": [
+    "catalogue_architectures.csv",
+    "catalogue_label_support.csv",
+    "fns_full_queue.csv",
+    "fns_next_queue_summary.csv",
+    "fns_queue_intervals.csv",
+    "market_project_links.csv",
+    "model_selection.csv",
+    "publication_metrics_by_class.csv",
+    "publication_model_comparison.csv",
+    "publication_predictions.csv",
+    "queue_comparison.csv",
+    "rare_stage_label_metrics.csv",
+    "rare_stage_predictions.csv",
+    "rare_stage_summary.csv",
+    "reviewed_predictions.csv",
+    "reviewed_summary.csv",
+    "structured_metrics.csv",
+    "text_grouped_predictions.csv",
+    "text_label_support.csv",
+    "text_metrics.csv",
+    "trigger_benchmark.csv",
+    "trigger_catalog_coverage.csv",
+    "trigger_coverage.csv",
+    "trigger_metrics.csv",
+    "trigger_relationships.csv"
+  ],
+  "frozen_prospective_fns_queue_matches": true,
+  "previous_benchmark_matching_rows": 70,
+  "previous_benchmark_checked_metrics_per_row": 16,
+  "previous_benchmark_absolute_float_tolerance": 1e-07,
+  "notebook_checks": {
+    "forecast_catalog_triggers": 113,
+    "trigger_metric_rows": 452,
+    "forecast_model_comparison_rows": 30,
+    "selected_forecast_ensemble": "LightGBM + CatBoost (50%)",
+    "reference_checks": "passed",
+    "tabular_targets": [
+      "T001",
+      "T002 любой рост",
+      "T002 существенный рост",
+      "финансирование",
+      "просрочка"
+    ],
+    "tabular_model_fold_rows": 100,
+    "text_model_rows": 7,
+    "catalogue_architecture_rows": 4,
+    "external_publications": 173,
+    "new_training_cases": 12,
+    "trigger_pairs_with_verified_sources": 0,
+    "rare_stage_publications": 49,
+    "checked_market_project_histories": 5,
+    "fns_forward_state": "awaiting_release",
+    "bank_export_state": "awaiting_operational_export"
+  },
+  "unchanged_previous_csv_tables": 25,
+  "model_comparison": {
+    "reproduced_runs": 2,
+    "matched_metric_rows": 30,
+    "notebook_input_csv_files": [
+      "forecast_ensemble_intervals.csv",
+      "forecast_model_comparison.csv"
+    ]
+  }
+}

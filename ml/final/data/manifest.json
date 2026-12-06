@@ -1,0 +1,143 @@
+{
+  "revision": "d12c5b03ae55c5bb040874558c62c1f7f7980f26",
+  "events": {
+    "rows": 380,
+    "types": 16,
+    "source": "https://github.com/Maria-Myagkova/-Intelligent_event_engine/blob/d12c5b03ae55c5bb040874558c62c1f7f7980f26/backend/mvp/fixtures/public_backfill.json"
+  },
+  "market_text": {
+    "rows": 102,
+    "cases": 30,
+    "source": "https://github.com/Maria-Myagkova/-Intelligent_event_engine/blob/d12c5b03ae55c5bb040874558c62c1f7f7980f26/ml/real-data/market_text_examples.csv"
+  },
+  "reviewed_text": {
+    "rows": 7,
+    "source": "https://github.com/Maria-Myagkova/-Intelligent_event_engine/blob/d12c5b03ae55c5bb040874558c62c1f7f7980f26/ml/real-data/reviewed_text_examples.csv"
+  },
+  "fns": {
+    "rows": 28731,
+    "registry_observed": "2026-10-10",
+    "as_of": "2026-10-25",
+    "next_publication": "2026-11-25",
+    "registry": "https://file.nalog.ru/opendata/7707329152-rsmp/data-10102026-structure-12052026.zip",
+    "registry_sampling": "100 files at evenly spaced positions of the 7594 sorted ZIP member names",
+    "debt_publications": [
+      "https://file.nalog.ru/opendata/7707329152-debtam/data-20261025-structure-20181201.zip",
+      "https://file.nalog.ru/opendata/7707329152-debtam/data-20261125-structure-20181201.zip"
+    ],
+    "scan": [
+      {
+        "archive": "debt-data-20261025-structure-20181201.zip",
+        "xml_count": 983,
+        "documents": 884897,
+        "positive_tax_matches": 8387,
+        "duplicates": 0,
+        "dates": [
+          [
+            "01.10.2026",
+            "25.10.2026"
+          ]
+        ]
+      },
+      {
+        "archive": "debt-data-20261125-structure-20181201.zip",
+        "xml_count": 1049,
+        "documents": 944207,
+        "positive_tax_matches": 9330,
+        "duplicates": 0,
+        "dates": [
+          [
+            "01.11.2026",
+            "25.11.2026"
+          ]
+        ]
+      }
+    ],
+    "pilot_counts": {
+      "companies": 61,
+      "t001_eligible": 46,
+      "t001_positive": 4,
+      "t002_eligible": 11,
+      "t002_any_positive": 8,
+      "t002_material_positive": 5
+    }
+  },
+  "bank_scenarios": {
+    "rows": 4950,
+    "companies": 1400,
+    "is_simulated": true,
+    "seed": 20261205,
+    "horizon_days": 90
+  },
+  "files": {
+    "events.json": "eac7817671a9f8b6237c73659a62112dab14fb4c9d05eb89de1abcb72b455395",
+    "fns_cohort.csv.gz": "0bc4d5aa5567a1e7a5272cd6b3c04f076bd9d10f8a0a96e22d3e35835a199928",
+    "market_text_examples.csv": "3d34a6265cdd5ea240de69432a918db48735618f939b1d0fd9806668b0b5eaa0",
+    "reviewed_text_examples.csv": "a41ce3ded76b09683ba1adcc2ee1799b6361983e72c2c1936d5747a73eaa0bd9",
+    "scenario_features.csv": "73c0c127f061d63e6feea12fcfe6049f4fdebe135900bd807d9a44a3e354a568",
+    "scenario_outcomes.csv": "f6a9d5d90f98cb3cf6c9a42b2c4010b5a9dd97f1ad3c7b61269ac6f536e7b29e",
+    "publications.csv": "1e1c1d370b1eaf5ab5e571b96911366eae4a2f3237c719df9d7cea8e305ddf89",
+    "market_augmentation.csv": "6dbc596d3c96ec0aa7ccd59ef2b5b13e1cf7b0cdffe5743d71855c8f00c84e88",
+    "trigger_audit.json": "08136d11574228285b4db4dcdd44efd8b3e854b66ccb3613024738a31b919ca5",
+    "rare_publications.csv": "43f67cc70cc2ebd9d74c9d3a9c789f32b712c0006f957903232020cf1020a2b3",
+    "fns_november_features.csv.gz": "b74fcae20788690c2a312acecf1ad1ea92a23526d4fa81e2ce5869f71c8a8b3c",
+    "fns_release_check.json": "66277ce92b2f37d7c09c903fef34e405e1dde66d1ea7ad3e862359c90227ec8e",
+    "market_link_evidence.csv": "400e58d7790e55a7cf96d546f6fc9d5cd01a29ad4e4651ccc45207110f029e6e"
+  },
+  "text_publication_holdout": {
+    "rows": 173,
+    "labels": 8,
+    "by_source": {
+      "robotunion.ru": 101,
+      "crp.gov.ru": 38,
+      "robo360.ru": 34
+    },
+    "used_to_train": false,
+    "labels_assigned_from_original_publications": true,
+    "protocol": "One publication per identified case, checked against prior training cases and the initial seven reviewed publications."
+  },
+  "text_augmentation": {
+    "rows": 36,
+    "cases": 12,
+    "provenance": "training paraphrases of sourced articles outside the test set"
+  },
+  "rare_publication_holdout": {
+    "rows": 49,
+    "labels": 9,
+    "by_source": {
+      "crp.gov.ru": 27,
+      "robo360.ru": 17,
+      "robotunion.ru": 1,
+      "zakupki.kontur.ru": 4
+    },
+    "by_label": {
+      "product_registry": 6,
+      "support_program": 5,
+      "support_awarded": 4,
+      "expansion": 5,
+      "deployment": 4,
+      "pilot_completed": 7,
+      "no_target_event": 12,
+      "investment_plan": 3,
+      "procurement_notice": 3
+    },
+    "source_role": "real_documents_reviewed_and_frozen",
+    "used_to_train": false,
+    "sampling": "purposeful selection of rare stages and confusing near-misses. Used as a stress test."
+  },
+  "market_evidence_links": {
+    "documented_histories": 5,
+    "verified_runtime_edge_count": 0,
+    "used_to_train": false
+  },
+  "fns_follow_up": {
+    "snapshot": "2026-11-25",
+    "candidate_publication": "2026-12-25",
+    "outcomes_available": false,
+    "task_scope": "T002 retains all companies listed in current publication. Target is increase visible in next public file."
+  },
+  "bank_operational_export": {
+    "status": "missing",
+    "included_bank_scenarios_are_simulated": true
+  }
+}
