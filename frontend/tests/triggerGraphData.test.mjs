@@ -5,7 +5,7 @@ import ts from 'typescript'
 
 const source = await readFile(new URL('../src/triggerGraphData.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } }).outputText
-const { eventEvidenceStatus, stageEvidence, graphExamples } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
+const { eventEvidenceStatus, stageEvidence, eventGraphNodes } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
 
 const contract = {
   id: 'contract:1616503313626000061:5036173648', event_type: 'contract_signed', trigger_id: 'T052',
@@ -42,13 +42,18 @@ test('an explicit project reference links stages only for the same identified co
   assert.deepEqual(stageEvidence({ ...contract, inn: null }, [acceptance], 'T103'), [])
 })
 
-test('examples come from available records and exclude synthetic observations', () => {
-  const debt = { ...contract, id: 'debt:1', event_type: 'tax_debt_appeared', modality: 'fact' }
-  const grant = { ...contract, id: 'support:1', event_type: 'grant_support', modality: 'fact' }
-  const plan = { ...contract, id: 'project:1', event_type: 'investment_plan', modality: 'plan' }
-  const synthetic = { ...debt, id: 'synthetic:1' }
-  const examples = graphExamples([synthetic, contract, debt, grant, plan])
-  assert.deepEqual(examples.map(item => item.label), ['Контракт', 'Налоги', 'Господдержка', 'План проекта'])
-  assert.equal(examples[1].event.id, debt.id)
-  assert.deepEqual(graphExamples([]), [])
+test('tax, support and unclassified publications retain a connected graph', () => {
+  for (const eventType of ['tax_debt_appeared', 'grant_support', 'deployment']) {
+    const event = { ...contract, event_type: eventType, trigger_id: eventType === 'deployment' ? null : 'T001' }
+    const nodes = eventGraphNodes(event)
+    assert.deepEqual(nodes.map(node => node.id), ['event', 'trigger', 'action'])
+    assert.ok(nodes.every(node => node.title && node.caption && node.status.label))
+    assert.equal(nodes[0].status.label, 'Требует проверки')
+    if (eventType === 'deployment') assert.equal(nodes[1].title, 'Триггер не назначен')
+  }
+})
+
+test('the action node shows the saved recommendation, not a guessed product', () => {
+  const next = 'Сверить актуальный долг по ФНС'
+  assert.equal(eventGraphNodes({ ...contract, action: { next, rule: { id: 'T052' } } })[2].title, next)
 })

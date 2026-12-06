@@ -119,7 +119,7 @@ export function Dashboard({ today, work }: { today: string; work: ReadonlyMap<st
           : events.length ? 'Взятые в работу события и их итоги доступны в ленте и истории.' : 'За выбранный период событий нет. Выберите другой период.'}</p>
       </div>
       <a className="rm-primary rm-focus-link" href={radarLink('events', pending ? undefined : analytics.queue[0]?.id)}>
-        {pending || !analytics.queue.length ? 'Открыть ленту' : 'Открыть рекомендацию'}<span aria-hidden="true">↗</span>
+        {pending || !analytics.queue.length ? 'Открыть ленту' : 'Открыть рекомендацию'}
       </a>
     </section>
     <dl className="rm-dashboard-metrics" aria-label="Метрики за выбранный период">
@@ -177,7 +177,7 @@ export function Dashboard({ today, work }: { today: string; work: ReadonlyMap<st
         {pending ? <p className="rm-meta">Загружаем события…</p> : analytics.queue.length ? <ol className="rm-attention-list">
           {analytics.queue.slice(0, 4).map(event => <li key={event.id}><a href={radarLink('events', event.id)}>
             <div className="rm-attention-meta"><Badge tone={event.action?.kind === 'risk' ? 'risk' : event.action?.urgent ? 'warm' : undefined}>{event.action && actionKindLabels[event.action.kind]}</Badge><time dateTime={activityDate(event)}>{shortDate.format(new Date(activityDate(event)))}</time></div>
-            <strong>{event.subject}</strong><span>{event.action && actionHeading(event.action)}</span><span className="rm-attention-arrow" aria-hidden="true">↗</span>
+            <strong>{event.subject}</strong><span>{event.action && actionHeading(event.action)}</span>
           </a></li>)}
         </ol> : <div className="rm-dashboard-empty"><span aria-hidden="true">✓</span><h3>Очередь свободна</h3><p className="rm-meta">{events.length ? 'Все рекомендации за период уже взяты в работу или завершены.' : 'Выберите период с событиями, чтобы увидеть рекомендации.'}</p></div>}
       </section>

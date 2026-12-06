@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { Badge } from './Radar'
-import { sourceUrl } from './api'
+import { sourcePageUrl } from './api'
 import { actionFor, activityDate, eventName, formatDay, radarLink } from './radarData'
 import type { EventCard } from './radarData'
 import { isMetric } from './eventFacts'
 import { triggerCatalog } from './triggerCatalog'
-import { contractStages, eventEvidenceStatus, eventTriggerId, graphExamples, stageEvidence } from './triggerGraphData'
+import { contractStages, eventEvidenceStatus, eventGraphNodes, eventTriggerId, stageEvidence } from './triggerGraphData'
 
 const rules = new Map(triggerCatalog.map(rule => [rule.id, rule]))
 const procurementIds = new Set<string>(contractStages.map(stage => stage.id))
@@ -15,7 +15,7 @@ function EventEvidence({ event }: { event: EventCard }) {
   const status = eventEvidenceStatus(event)
   const facts = event.display_facts.filter(fact => !['Метод извлечения', 'Отрасль', 'Роль компании'].includes(fact.label))
     .map(fact => ({ ...fact, metric: isMetric(fact) })).sort((a, b) => Number(b.metric) - Number(a.metric))
-  const url = sourceUrl(event.source.url)
+  const url = sourcePageUrl(event.source.url) ?? sourcePageUrl(event.source.release_url)
   return <article className="rm-graph-evidence">
     <header><div><span className="rm-meta">{event.subject !== eventName(event) ? event.subject : 'Публикация источника'}{event.inn && ` · ИНН ${event.inn}`}</span>
       <h3>{eventName(event)}</h3></div><Badge tone={status.tone}>{status.label}</Badge></header>
@@ -29,7 +29,7 @@ function EventEvidence({ event }: { event: EventCard }) {
     </div>)}</dl>}
     {!!event.review_reasons.length && <div className="rm-graph-checks"><h4>Что учитывать</h4><ul>{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></div>}
     <div className="rm-inline rm-graph-actions"><a className="rm-primary" href={radarLink('events', event.id)}>Полная карточка события</a>
-      {url && <a className="rm-secondary" href={url} target="_blank" rel="noopener noreferrer">Первоисточник ↗</a>}</div>
+      {url && <a className="rm-secondary" href={url} target="_blank" rel="noopener noreferrer">Первоисточник</a>}</div>
   </article>
 }
 
@@ -42,7 +42,6 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
   const [limit, setLimit] = useState(6)
   const [contextTab, setContextTab] = useState('event')
   const searchField = useRef<HTMLInputElement>(null)
-  const nodeDetails = useRef<HTMLElement>(null)
   const query = search.trim().toLocaleLowerCase('ru')
   const ordered = [...events].sort((a, b) => Date.parse(activityDate(b)) - Date.parse(activityDate(a)))
   const current = ordered.find(event => event.id === eventId)
@@ -60,7 +59,7 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
   const rule = procurement ? selectedRule : currentRule
   const group = rule && triggerCatalog.find(item => item.category === rule.category)?.id
   const evidence = current && selected ? stageEvidence(current, ordered, selected) : []
-  const examples = graphExamples(ordered)
+  const contextNodes = current ? eventGraphNodes(current, currentRule?.name) : []
 
   function choose(event: EventCard) {
     setEventId(event.id)
@@ -79,17 +78,12 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
     return { label: 'Нет данных', tone: 'neutral' as const }
   }
 
-  function openStage(id: string) {
-    setSelectedStage(id)
-    window.requestAnimationFrame(() => nodeDetails.current?.scrollIntoView({ block: 'nearest' }))
-  }
-
   function node(stage: typeof contractStages[number], index: number) {
     const status = nodeStatus(stage.id)
     const isRisk = index > 3
     return <button key={stage.id} type="button" className={`rm-graph-node${isRisk ? ' rm-graph-risk' : ''}`}
       data-muted={risk && index > 1 && !isRisk} aria-pressed={selected === stage.id}
-      aria-controls="graph-node-details" onClick={() => openStage(stage.id)}>
+      aria-controls="graph-node-details" onClick={() => setSelectedStage(stage.id)}>
       <span className="rm-graph-node-head"><span className="rm-graph-code">{stage.id}</span><Badge tone={status.tone}>{status.label}</Badge></span>
       <strong>{stage.title}</strong><span className="rm-meta">{isRisk ? 'Проверка риска' : 'Исполнение'}</span>
     </button>
@@ -105,7 +99,7 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
       <button className="rm-secondary" type="button" aria-expanded={showRecent && !query} aria-controls="graph-results" disabled={pending}
         onClick={() => { setSearch(''); setShowRecent(!showRecent || Boolean(query)); setLimit(6) }}>{showRecent && !query ? 'Свернуть список' : 'Недавние события'}</button>
       {procurement && <button className="rm-secondary" type="button" aria-pressed={risk} onClick={() => {
-        setRisk(!risk); openStage(risk ? currentId! : 'T058')
+        setRisk(!risk); setSelectedStage(risk ? null : 'T058')
       }}>Что, если контракт расторгнут?</button>}
     </div>
     <div id="graph-results" hidden={!query && !showRecent} className="rm-graph-results">
@@ -118,19 +112,26 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
       </button></li>)}</ul>
       {options.length > limit && <button className="rm-secondary" type="button" onClick={() => setLimit(limit + 6)}>Показать ещё</button>}
     </div>
-    {!pending && examples.length > 0 && <div className="rm-graph-examples"><span className="rm-meta">События с данными</span>
-      {examples.map(({ label, event }) => <button key={label} className="rm-secondary" type="button" aria-pressed={event.id === current?.id}
-        onClick={() => choose(event)}>{label}<span>{event.subject}</span></button>)}</div>}
     {current ? <>
       <div className="rm-graph-current" aria-live="polite"><span className="rm-meta">Выбрано событие</span>
         <strong>{current.subject === eventName(current) ? eventName(current) : `${current.subject} · ${eventName(current)}`}</strong></div>
-      {procurement ? <>
-        <div className="rm-trigger-graph" data-risk={risk}>
+      <div className={`rm-trigger-graph${procurement ? '' : ' rm-trigger-graph-context'}`} data-risk={procurement && risk}>
+        {procurement ? <>
           <div className="rm-graph-flow">{contractStages.slice(0, 4).map((item, index) => node(item, index))}</div>
           <div className="rm-graph-branch" aria-label="Ветка риска после подписания">{contractStages.slice(4).map((item, index) => node(item, index + 4))}</div>
-          <p className="rm-meta">Выберите этап, чтобы увидеть запись источника или перечень недостающих данных. Стрелки показывают возможную последовательность, а не прогноз.</p>
-        </div>
-        <section ref={nodeDetails} className="rm-graph-detail" id="graph-node-details" aria-labelledby="graph-node-title">
+        </> : <div className="rm-graph-flow rm-graph-context-flow" aria-label="Связи выбранного события">
+          {contextNodes.map(item => <button key={item.id} className="rm-graph-node rm-context-node" type="button"
+            aria-pressed={contextTab === item.id} aria-controls="graph-node-details" onClick={() => setContextTab(item.id)}>
+            <span className="rm-graph-node-head"><span className="rm-graph-code">{item.code}</span><Badge tone={item.status.tone}>{item.status.label}</Badge></span>
+            <strong>{item.title}</strong><span className="rm-meta">{item.caption}</span>
+          </button>)}
+        </div>}
+        <p className="rm-meta">{procurement
+          ? 'Выберите этап, чтобы увидеть запись источника или перечень недостающих данных. Связи показывают возможную последовательность, а не прогноз.'
+          : 'Выберите узел: источник и факты, условия триггера или следующий шаг менеджера.'}</p>
+      </div>
+      <section className="rm-graph-detail" id="graph-node-details" aria-label="Сведения выбранного узла" aria-live="polite">
+        {procurement ? <>
           <header className="rm-graph-detail-head"><div><span className="rm-meta">Выбранный этап</span><h3 id="graph-node-title">{selected} · {stage?.title ?? selectedRule?.name ?? 'Этап контракта'}</h3></div>
             {selected && !evidence.length && <Badge tone={nodeStatus(selected).tone}>{nodeStatus(selected).label}</Badge>}</header>
           {evidence.length ? evidence.map(event => <EventEvidence key={event.id} event={event} />) : <div className="rm-graph-missing">
@@ -140,14 +141,7 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
             <div><strong>Что проверить</strong><p>{stage?.check ?? selectedRule?.checks}</p></div>
             <a className="rm-secondary" href={radarLink('events', current.id)}>Исходная запись контракта</a>
           </div>}
-        </section>
-      </> : <>
-        <div className="rm-context-switch" role="group" aria-label="Сведения о событии">
-          <button className="rm-secondary" type="button" aria-pressed={contextTab === 'event'} aria-controls="graph-context-details" onClick={() => setContextTab('event')}>Событие и факты</button>
-          <button className="rm-secondary" type="button" aria-pressed={contextTab === 'trigger'} aria-controls="graph-context-details" onClick={() => setContextTab('trigger')}>Триггер {currentId}</button>
-          <button className="rm-secondary" type="button" aria-pressed={contextTab === 'action'} aria-controls="graph-context-details" onClick={() => setContextTab('action')}>Следующий шаг</button>
-        </div>
-        <div id="graph-context-details" className="rm-graph-context-details">
+        </> : <>
           {contextTab === 'event' && <EventEvidence event={current} />}
           {contextTab === 'trigger' && <div className="rm-graph-missing"><h3>{currentRule ? `${currentId} · ${currentRule.name}` : currentId ? `Триггер ${currentId}` : 'Триггер пока не назначен'}</h3>
             <p>{currentRule?.condition ?? 'Сохранены текст публикации и источник. Данных для назначения конкретного триггера пока недостаточно.'}</p>
@@ -155,10 +149,10 @@ export function TriggerGraph({ events, pending, failed }: { events: EventCard[];
           {contextTab === 'action' && <div className="rm-graph-missing"><h3>{actionFor(current)?.next ?? 'Проверить публикацию и применимость к компании'}</h3>
             <p>{actionFor(current)?.why ?? 'Сверьте компанию, её роль, дату и подтверждающий документ. Готовое продуктовое предложение по этой записи не сформировано.'}</p>
             <a className="rm-primary" href={radarLink('events', current.id)}>Открыть карточку события</a></div>}
-        </div>
-      </>}
+        </>}
+      </section>
       <p className="rm-meta rm-graph-forecast-note">Статусы показывают состояние данных. Вероятность следующего этапа по этому событию не рассчитана.</p>
-      {group && <a className="rm-graph-catalog-link" href={radarLink('catalog', group)}>Условия и проверки в каталоге триггеров ↗</a>}
+      {group && <a className="rm-graph-catalog-link" href={radarLink('catalog', group)}>Условия и проверки в каталоге триггеров</a>}
     </> : <p className="rm-meta">{pending ? 'Загружаем события…' : 'Нет доступных событий.'}</p>}
   </section>
 }

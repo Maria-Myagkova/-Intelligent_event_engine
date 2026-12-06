@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, sourceUrl } from './api'
+import { api, sourcePageUrl, sourceUrl } from './api'
 import { Badge } from './Radar'
 import { PublicationMl } from './MlResults'
 import { actionFor, actionHeading, actionKindLabels, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
@@ -10,16 +10,17 @@ import { isMetric } from './eventFacts'
 import type { Fact } from './eventFacts'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
-  const href = sourceUrl(url)
-  return href && <a href={href} target="_blank" rel="noopener noreferrer">{label} ↗</a>
+  const href = sourcePageUrl(url)
+  return href && <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
 }
 
 function ProofItem({ proof, sourcePage }: { proof: Proof; sourcePage?: string | null }) {
+  const page = sourcePageUrl(proof.url) ?? sourcePageUrl(proof.release_url) ?? sourcePageUrl(sourcePage)
   return <div>
     <blockquote>{proof.quote}</blockquote>
-    {proof.locator && <p className="rm-meta">{proof.locator.xml_file} · запись {proof.locator.record_id}</p>}
-    {proof.url !== sourcePage && <SourceLink url={proof.url} />}
-    <SourceLink url={proof.release_url} label="Скачать выпуск ФНС (ZIP)" />
+    <SourceLink url={page} label="Открыть страницу источника" />
+    {proof.locator && <details className="rm-proof-locator"><summary>Реквизиты записи</summary>
+      <p className="rm-meta">{proof.locator.xml_file} · запись {proof.locator.record_id}</p></details>}
   </div>
 }
 
@@ -97,8 +98,6 @@ function ShareDialog({ event, action }: {
 function Sources({ event, action, refresh }: { event: EventCard; action: ManagerAction | null; refresh: () => void }) {
   const source = event.source
   const extraProofs = event.evidence?.filter(proof => proof.locator || proof.quote.trim() !== event.description.trim()) ?? []
-  const extraRelease = source.release_url && !extraProofs.some(proof => proof.release_url === source.release_url)
-    ? source.release_url : undefined
   const sourceLabel = source.release_url ? 'Открыть набор данных на сайте ФНС'
     : source.record_url ? 'Открыть реестр на сайте ФНС'
     : source.name.includes('ЕИС') ? 'Открыть запись в ЕИС' : 'Открыть публикацию'
@@ -123,10 +122,9 @@ function Sources({ event, action, refresh }: { event: EventCard; action: Manager
       <ul><li>{event.trigger_id && <Badge>{event.trigger_id}</Badge>}<div>{action.rule.name}<p className="rm-meta">{action.why}</p></div></li></ul>
     </div>}
     {event.display_facts.length > 0 && <SourceFacts facts={event.display_facts} />}
-    {(extraProofs.length > 0 || extraRelease) && <details>
+    {extraProofs.length > 0 && <details>
       <summary>Подтверждающие фрагменты</summary>
       {extraProofs.map((proof, index) => <ProofItem key={index} proof={proof} sourcePage={source.url} />)}
-      <SourceLink url={extraRelease} label="Скачать выпуск ФНС (ZIP)" />
     </details>}
     {(action || hasContext) && <details>
       <summary>Дополнительная проверка</summary>

@@ -20,3 +20,18 @@ export function sourceUrl(value?: string | null): string | undefined {
     return undefined
   }
 }
+
+export function sourcePageUrl(value?: string | null): string | undefined {
+  const href = sourceUrl(value)
+  if (!href) return undefined
+  const url = new URL(href)
+  if (url.hostname === 'file.nalog.ru' || url.hostname === 'data.nalog.ru') {
+    const release = url.pathname.match(/^\/opendata\/(7707329152-[a-z0-9]+)\/data-\d{8}-structure-\d{8}\.zip$/i)
+    if (release) return `https://www.nalog.gov.ru/opendata/${release[1]}/`
+  }
+  if (url.pathname === '/search-proc.json') {
+    if (url.hostname === 'rmsp.nalog.ru') return 'https://rmsp.nalog.ru/search.html'
+    if (url.hostname === 'rmsp-pp.nalog.ru') return 'https://rmsp-pp.nalog.ru/'
+  }
+  return href
+}

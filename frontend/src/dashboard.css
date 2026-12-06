@@ -140,7 +140,6 @@
 #radar-manager .rm-daily-focus h2 > span { display: inline-block; padding-left: 12px; color: var(--violet); }
 #radar-manager .rm-daily-focus p { font-size: 14px; color: var(--muted); margin-top: 12px; max-width: 60ch; line-height: 1.7; }
 #radar-manager .rm-focus-link { display: inline-flex; align-items: center; justify-content: center; gap: 20px; flex-shrink: 0; font-size: 14px; }
-#radar-manager .rm-focus-link > span { font-size: 20px; line-height: 1; }
 #radar-manager .rm-dashboard-metric[data-featured="true"] { background: var(--metric-surface); border-color: var(--metric-border); }
 #radar-manager .rm-dashboard-metric[data-featured="true"] dd strong { color: var(--ink); }
 #radar-manager .rm-dashboard-metric[data-featured="true"] :is(dt, .rm-meta) { color: var(--metric-label); }
@@ -185,14 +184,13 @@
 #radar-manager .rm-work-progress > .rm-meta { font-size: 13px; }
 #radar-manager .rm-attention-list { margin: 0; padding: 0; list-style: none; }
 #radar-manager .rm-attention-list li + li { border-top: 1px solid var(--line); }
-#radar-manager .rm-attention-list a { display: grid; position: relative; gap: 6px; padding: 16px 28px 16px 0; text-decoration: none; color: var(--ink); border-radius: 4px; }
+#radar-manager .rm-attention-list a { display: grid; gap: 6px; padding: 16px 0; text-decoration: none; color: var(--ink); border-radius: 4px; }
 #radar-manager .rm-attention-list li:first-child a { padding-top: 0; }
 #radar-manager .rm-attention-list a:hover { color: var(--violet); }
 #radar-manager .rm-attention-list a > strong { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
-#radar-manager .rm-attention-list a > span:not(.rm-attention-arrow) { font-size: 14px; color: var(--muted); }
+#radar-manager .rm-attention-list a > span { font-size: 14px; color: var(--muted); }
 #radar-manager .rm-attention-meta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 4px; }
 #radar-manager .rm-attention-meta time { font-size: 13px; color: var(--muted); }
-#radar-manager .rm-attention-arrow { position: absolute; right: 0; top: 50%; font-size: 20px; color: var(--violet); }
 #radar-manager .rm-dashboard-empty { display: grid; justify-items: center; text-align: center; align-content: center; gap: 12px; min-height: 280px; padding: 24px; }
 #radar-manager .rm-dashboard-empty > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--mint); color: var(--green); font-size: 20px; }
 #radar-manager .rm-graph-node { background: var(--white); }

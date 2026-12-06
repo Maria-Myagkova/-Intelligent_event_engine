@@ -40,7 +40,7 @@ const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFracti
 
 function External({ url, children }: { url?: string; children: string }) {
   const href = sourceUrl(url)
-  return href && <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>
+  return href && <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
 }
 
 function PortfolioDetails({ portfolio, demo }: { portfolio: Portfolio; demo: boolean }) {

@@ -54,16 +54,24 @@ export function stageEvidence(current: EventCard, events: readonly EventCard[], 
   }).sort((a, b) => (b.source.published_at ?? b.observed_at).localeCompare(a.source.published_at ?? a.observed_at))
 }
 
-export function graphExamples(events: readonly EventCard[]) {
-  const real = events.filter(event => !/^(?:synthetic:|sample:)/.test(event.id))
-  const groups = [
-    { label: 'Контракт', match: (event: EventCard) => event.event_type === 'contract_signed' },
-    { label: 'Налоги', match: (event: EventCard) => event.event_type.startsWith('tax_debt') && event.modality === 'fact' },
-    { label: 'Господдержка', match: (event: EventCard) => event.event_type === 'grant_support' && event.modality === 'fact' },
-    { label: 'План проекта', match: (event: EventCard) => event.modality === 'plan' },
+type ContextNode = {
+  id: 'event' | 'trigger' | 'action'
+  code: string
+  title: string
+  caption: string
+  status: ReturnType<typeof eventEvidenceStatus>
+}
+
+export function eventGraphNodes(event: EventCard, triggerName?: string): ContextNode[] {
+  const trigger = eventTriggerId(event)
+  return [
+    { id: 'event', code: 'Источник', title: event.title || event.subject,
+      caption: event.source.name || 'Публикация источника', status: eventEvidenceStatus(event) },
+    { id: 'trigger', code: trigger || 'Триггер', title: triggerName || (trigger ? `Триггер ${trigger}` : 'Триггер не назначен'),
+      caption: trigger ? 'Условия и проверка события' : 'Уточните компанию и стадию',
+      status: { label: trigger ? 'Назначен' : 'Нужна проверка', tone: trigger ? 'neutral' : 'warm' } },
+    { id: 'action', code: 'Действие', title: event.action?.next || 'Проверить публикацию и применимость к компании',
+      caption: 'Следующий шаг менеджера',
+      status: { label: event.action ? 'Есть рекомендация' : 'Проверка', tone: 'neutral' } },
   ]
-  return groups.flatMap(group => {
-    const event = real.find(item => group.match(item) && (item.display_facts.length || item.description))
-    return event ? [{ label: group.label, event }] : []
-  })
 }
