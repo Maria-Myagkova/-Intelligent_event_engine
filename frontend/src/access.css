@@ -22,7 +22,8 @@
 #radar-manager .rm-access-form {display:grid;gap:12px}
 #radar-manager :is(.rm-access-form,.rm-admin-form,.rm-admin-issued) label {display:grid;gap:6px;font-weight:var(--weight-label)}
 #radar-manager :is(.rm-access-form,.rm-admin-form,.rm-admin-issued) input {width:100%;margin:0;font-weight:var(--weight-body)}
-#radar-manager .rm-access-form input:focus {outline:none;border-color:var(--ink)}
+#radar-manager .rm-access-form input {border-color:#969dac}
+#radar-manager .rm-access-form input:focus {border-color:#3249aa;outline:none;box-shadow:none}
 #radar-manager .rm-access-link {justify-self:start;color:var(--violet-deep);font-size:var(--caption-size)}
 #radar-manager :is(.rm-access-card,.rm-admin-panel) [role="alert"] {color:var(--berry);font-size:var(--caption-size)}
 #radar-manager .rm-session-actions {display:grid;gap:8px}
