@@ -1,10 +1,13 @@
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.mvp.ingestion import Collector
 from backend.mvp.main import create_app
-from backend.mvp.public_telegram import source_name, sync_channel
+from backend.mvp.public_telegram import configured_channels, source_name, sync_channel
+from backend.mvp.sources import MATERIALS
 from backend.mvp.store import Store
 
 
@@ -64,6 +67,37 @@ def test_public_feed_rejects_non_channel_response(tmp_path):
         with pytest.raises(ValueError, match="веб-лента|Веб-лента"):
             sync_channel(http, store, CHANNEL)
     assert not store.events()
+
+
+@pytest.mark.parametrize("configured", [None, "", "all"])
+def test_full_catalog_is_registered_with_source_status(tmp_path, monkeypatch, configured):
+    if configured is None:
+        monkeypatch.delenv("MVP_TELEGRAM_PUBLIC_CHANNELS", raising=False)
+    else:
+        monkeypatch.setenv("MVP_TELEGRAM_PUBLIC_CHANNELS", configured)
+    catalog = json.loads((MATERIALS / "telegram_channels.json").read_text(encoding="utf-8"))
+    expected = {source_name(channel) for channel in catalog}
+
+    app = create_app(tmp_path, live=False, seed=False, access_enabled=False)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/radar/sources")
+        assert response.status_code == 200
+        statuses = {
+            item["id"]: item["status"]
+            for item in response.json()["items"]
+            if item["id"].startswith("Telegram · ")
+        }
+        assert statuses == dict.fromkeys(expected, "waiting")
+        assert all(app.state.scheduler.jobs[name][0] == 300 for name in expected)
+    assert len(expected) == len(catalog) > 2
+    assert {source_name("russianroboticsclub"), source_name("skolkovolive")} <= expected
+
+
+def test_catalog_can_be_disabled_or_replaced(monkeypatch):
+    monkeypatch.setenv("MVP_TELEGRAM_PUBLIC_CHANNELS", "off")
+    assert configured_channels() == ()
+    monkeypatch.setenv("MVP_TELEGRAM_PUBLIC_CHANNELS", "@SkolkovoLive, skolkovolive")
+    assert configured_channels() == ("skolkovolive",)
 
 
 def test_scheduled_collection_keeps_verified_card_and_adds_review(tmp_path, monkeypatch):

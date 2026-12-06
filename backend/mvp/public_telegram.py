@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+import json
 import os
 import re
 from textwrap import shorten
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from lxml import html
 
 from .domain import Event, MSK
-from .sources import clean
+from .sources import MATERIALS, clean
 
 CHANNEL = re.compile(r"[a-z][a-z0-9_]{3,31}")
 TOPICS = {
@@ -35,9 +36,15 @@ class PublicPage:
 
 
 def configured_channels():
-    configured = os.getenv("MVP_TELEGRAM_PUBLIC_CHANNELS", "")
-    values = (item.strip().removeprefix("@").casefold() for item in configured.split(","))
-    return tuple(dict.fromkeys(channel for channel in values if channel))
+    configured = os.getenv("MVP_TELEGRAM_PUBLIC_CHANNELS", "").strip() or "all"
+    if configured.casefold() == "off":
+        return ()
+    values = [item.strip().removeprefix("@").casefold() for item in configured.split(",")]
+    channels = [item for item in values if item and item != "all"]
+    if "all" in values:
+        catalog = json.loads((MATERIALS / "telegram_channels.json").read_text(encoding="utf-8"))
+        channels = catalog + channels
+    return tuple(dict.fromkeys(channels))
 
 
 def source_name(channel):
