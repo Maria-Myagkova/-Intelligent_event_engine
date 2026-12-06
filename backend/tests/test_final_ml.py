@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from backend.mvp.main import create_app
+from backend.app.main import create_app
 
 
 def test_final_ml_input_manifest_matches_checkout():

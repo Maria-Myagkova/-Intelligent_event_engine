@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from backend.mvp import synthetic
-from backend.mvp.main import create_app
+from backend.app.api.routes import synthetic
+from backend.app.main import create_app
 
 
 def test_synthetic_snapshots_are_filtered_and_stay_out_of_the_live_feed(tmp_path, monkeypatch):
@@ -55,9 +55,9 @@ def test_synthetic_snapshots_are_filtered_and_stay_out_of_the_live_feed(tmp_path
 
 def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, monkeypatch):
     import numpy as np
-    from backend.mvp import main
-    from backend.mvp.domain import Company, Event
-    from backend.mvp.synthetic_feed import SyntheticFeed
+    from backend.app.api.routes import radar as main
+    from backend.app.domain.models import Company, Event
+    from backend.app.services.synthetic_feed import SyntheticFeed
 
     company = 'SYN-PSB-000001'
     cutoff = date(2026, 12, 1)

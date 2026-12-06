@@ -4,11 +4,11 @@ import json
 import httpx
 from fastapi.testclient import TestClient
 
-from backend.mvp.company_check import extract_context
-from backend.mvp.domain import Company, Event, MSK
-from backend.mvp.main import create_app
-from backend.mvp.rules import recommend
-from backend.mvp.store import Store, timeline
+from backend.app.services.company_check import extract_context
+from backend.app.domain.models import Company, Event, MSK
+from backend.app.main import create_app
+from backend.app.services.recommendations import recommend
+from backend.app.repositories.store import Store, timeline
 
 
 def test_existing_company_card_exposes_independent_sources(tmp_path):

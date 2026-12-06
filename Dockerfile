@@ -22,4 +22,4 @@ COPY ml/final/data/market_text_examples.csv ml/final/data/market_text_examples.c
 COPY --from=ui /build/dist frontend/dist
 ENV MVP_DATA_DIR=/app/data/mvp RADAR_SCORING_DIR=/opt/psb-signals \
     RADAR_TRIGGER_REGISTRY=/app/data/mvp/manual_triggers.json PYTHONPATH=/opt/psb-signals
-CMD ["python", "-m", "uvicorn", "backend.mvp.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

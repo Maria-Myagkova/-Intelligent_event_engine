@@ -42,5 +42,5 @@ if (Test-Path -LiteralPath $taskDotEnv) {
     }
 }
 Write-Host 'ПСБ Радар: http://127.0.0.1:8765. Для остановки нажмите Ctrl+C.'
-& $taskPython -m uvicorn backend.mvp.main:app --host 127.0.0.1 --port 8765
+& $taskPython -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8765
 exit $LASTEXITCODE

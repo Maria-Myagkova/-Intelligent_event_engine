@@ -2,8 +2,8 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
-from backend.mvp.domain import Event
-from backend.mvp.main import create_app
+from backend.app.domain.models import Event
+from backend.app.main import create_app
 
 
 ACCESS = '/api/v1/access'

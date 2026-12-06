@@ -21,7 +21,7 @@ python -m pip install -r backend/requirements.txt -r ml/compact-signals/requirem
 MVP_LIVE=0 RADAR_SCORING_DIR="$PWD/data/compact-signals" \
   RADAR_TRIGGER_REGISTRY="$PWD/data/mvp/manual_triggers.json" \
   PYTHONPATH="$PWD/data/compact-signals" \
-  python -m uvicorn backend.mvp.main:app --host 127.0.0.1 --port 8765
+  python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8765
 ```
 
 Для веб-интерфейса при ручном запуске соберите фронтенд командами `npm --prefix frontend ci` и `npm --prefix frontend run build`. На macOS для LightGBM может понадобиться `libomp`.

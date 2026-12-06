@@ -8,6 +8,7 @@ __pycache__/
 node_modules/
 dist/
 data/
+!backend/app/data/
 !ml/compact-signals/data/
 ml/compact-signals/data/*
 !ml/compact-signals/data/trigger_catalog.csv

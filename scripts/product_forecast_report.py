@@ -13,11 +13,11 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from backend.mvp.ingestion import add_seeds
-from backend.mvp.portfolio import archive_portfolio, pilot_portfolio
-from backend.mvp.product_recommender import product_recommender
-from backend.mvp.product_signals import ARCHIVE_PRODUCTS
-from backend.mvp.store import Store
+from backend.app.services.ingestion import add_seeds
+from backend.app.services.portfolio import archive_portfolio, pilot_portfolio
+from backend.app.ml.product_recommender import product_recommender
+from backend.app.services.product_signals import ARCHIVE_PRODUCTS
+from backend.app.repositories.store import Store
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,7 +161,7 @@ def pilot_rows(out, as_of):
         add_seeds(store)
         companies = sorted(store.companies().values(), key=lambda company: (company.name.casefold(), company.inn))
         results = [pilot_portfolio(store, company, as_of) for company in companies]
-        with patch("backend.mvp.rules.structured_scenarios", return_value=((), "")):
+        with patch("backend.app.services.recommendations.structured_scenarios", return_value=((), "")):
             baseline = [pilot_portfolio(store, company, as_of) for company in companies]
     write_rows(out / "pilot_company_recommendations.csv", (
         {**flatten_portfolio(result), "active_msp": company.active}

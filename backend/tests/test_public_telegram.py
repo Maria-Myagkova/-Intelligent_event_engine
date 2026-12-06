@@ -2,10 +2,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.mvp.ingestion import Collector
-from backend.mvp.main import create_app
-from backend.mvp.public_telegram import source_name, sync_channel
-from backend.mvp.store import Store
+from backend.app.services.ingestion import Collector
+from backend.app.main import create_app
+from backend.app.integrations.telegram import source_name, sync_channel
+from backend.app.repositories.store import Store
 
 
 CHANNEL = "robotics_news"

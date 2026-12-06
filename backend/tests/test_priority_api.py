@@ -3,10 +3,10 @@ import json
 
 from fastapi.testclient import TestClient
 
-from backend.mvp import priority
-from backend.mvp.domain import Event, MSK
-from backend.mvp.main import create_app
-from backend.mvp.sources import debt_appearances, seed_companies
+from backend.app.api.routes import priority
+from backend.app.domain.models import Event, MSK
+from backend.app.main import create_app
+from backend.app.integrations.sources import debt_appearances, seed_companies
 
 
 def test_company_scoring_requires_matching_evidence(tmp_path, monkeypatch):

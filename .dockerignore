@@ -2,6 +2,8 @@
 .venv
 .codex-tmp
 data
+!backend/app/data/
+!backend/app/data/**
 !ml/final/data/market_text_examples.csv
 ml/final/private
 ml/early-signals/*

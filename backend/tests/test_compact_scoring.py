@@ -5,10 +5,10 @@ from hashlib import sha256
 from fastapi.testclient import TestClient
 import pytest
 
-from backend.mvp import priority
-from backend.mvp.domain import Event, MSK
-from backend.mvp.main import create_app
-from backend.mvp.sources import seed_companies
+from backend.app.api.routes import priority
+from backend.app.domain.models import Event, MSK
+from backend.app.main import create_app
+from backend.app.integrations.sources import seed_companies
 from scripts.prepare_scoring import prepare_scoring
 
 

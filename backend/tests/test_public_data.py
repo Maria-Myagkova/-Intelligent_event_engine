@@ -3,9 +3,9 @@ from pathlib import Path
 import httpx
 from fastapi.testclient import TestClient
 
-from backend.mvp.export_real import debt_panel
-from backend.mvp.main import create_app
-from backend.mvp.public_feeds import naurr_case, resolve_directory_company
+from backend.app.commands.export_real import debt_panel
+from backend.app.main import create_app
+from backend.app.integrations.naurr import naurr_case, resolve_directory_company
 
 
 def test_directory_does_not_assign_same_legal_name_in_another_region():
