@@ -1,3 +1,4 @@
+import { TriggerFormula } from './TriggerFormula'
 import { marketPublications } from './marketPublications'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -374,7 +375,7 @@ function CatalogGroup({ rules }: { rules: typeof triggerCatalog }) {
           </div>
           <div className="rm-fact"><dt>Когда срабатывает</dt><dd>{rule.condition}</dd></div>
           <div className="rm-fact"><dt>Что проверять</dt><dd>{rule.measure}</dd></div>
-          <div className="rm-fact rm-rule-wide"><dt>Формула или правило</dt><dd>{rule.formula}</dd></div>
+          <div className="rm-fact rm-rule-wide"><dt>Формула или правило</dt><dd><TriggerFormula formula={rule.formula} /></dd></div>
           <div className="rm-fact rm-rule-wide">
             <dt>Источник</dt><dd><Badge>{rule.origin}</Badge></dd>
             <dt>Ссылки и места проверки</dt>

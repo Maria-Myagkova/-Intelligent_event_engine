@@ -54,13 +54,6 @@ function TriggerGraph({ events, pending }: { events: EventCard[]; pending: boole
   const stage = stages.find(node => node.id === selected)!
   const rule = catalogById.get(selected)
   const catalogGroup = groupById.get(procurement ? selected : currentId ?? '')
-  const marker = (id: string) => {
-    if (pending) return '—'
-    if (current && triggerId(current) === id && current.modality === 'fact') return 'Зафиксировано'
-    if (risk && id === 'T058') return 'Сценарий'
-    return 'Нет оценки'
-  }
-
   return <section className="rm-panel rm-dashboard-panel" aria-labelledby="graph-title">
     <header className="rm-dashboard-section-head">
       <div><h2 id="graph-title">Граф триггеров</h2><p className="rm-meta">{procurement ? 'Поставка роботизированной линии' : 'Связи выбранного события'}</p></div>
@@ -109,8 +102,7 @@ function TriggerGraph({ events, pending }: { events: EventCard[]; pending: boole
       <div className="rm-graph-flow">
         {stages.slice(0, 4).map((node, index) => <button key={node.id} type="button" className="rm-graph-node"
           data-muted={risk && index > 1} aria-pressed={selected === node.id} onClick={() => setSelected(node.id)}>
-          <span className="rm-graph-node-head"><span className="rm-graph-code">{node.id}</span>
-            <Badge>{marker(node.id)}</Badge></span>
+          <span className="rm-graph-code">{node.id}</span>
           <strong>{node.title}</strong>
           <span className="rm-meta">{risk && index > 1 ? 'Вне ветки расторжения' : 'Исполнение'}</span>
         </button>)}
@@ -118,15 +110,14 @@ function TriggerGraph({ events, pending }: { events: EventCard[]; pending: boole
       <div className="rm-graph-branch" aria-label="Ветка риска после подписания">
         {stages.slice(4).map(node => <button key={node.id} type="button" className="rm-graph-node rm-graph-risk"
           aria-pressed={selected === node.id} onClick={() => setSelected(node.id)}>
-          <span className="rm-graph-node-head"><span className="rm-graph-code">{node.id}</span>
-            <Badge>{marker(node.id)}</Badge></span>
+          <span className="rm-graph-code">{node.id}</span>
           <strong>{node.title}</strong>
           <span className="rm-meta">Проверка риска</span>
         </button>)}
       </div>
       <p className="rm-meta">{risk
         ? 'При расторжении проверьте его основание. Наличие записи в реестре недобросовестных поставщиков подтверждается отдельно.'
-        : 'Стрелки показывают возможные переходы. Вероятности по этому контракту не рассчитаны.'}</p>
+        : 'Стрелки показывают возможные переходы.'}</p>
     </div>
     <div className="rm-graph-detail">
       <h3>{selected} · {rule?.name ?? stage.title}</h3>
@@ -137,7 +128,6 @@ function TriggerGraph({ events, pending }: { events: EventCard[]; pending: boole
         <li><span className="rm-meta">Триггер</span><strong>{currentId ? `${currentId} · ${currentRule ? currentRule.name : actionFor(current)?.rule.name ?? 'Наблюдение'}` : 'Не определён'}</strong></li>
         <li><span className="rm-meta">Следующий шаг</span><strong>{actionFor(current)?.next ?? 'Открыть источник'}</strong></li>
       </ol>
-      <p className="rm-meta">Вероятность для выбранного события не рассчитана.</p>
     </div> : <p className="rm-meta">{pending ? 'Загружаем события…' : 'События недоступны.'}</p>}
     {(current || catalogGroup) && <div className="rm-inline rm-graph-actions">
       {current && <a className="rm-primary" href={radarLink('events', current.id)}>Открыть событие</a>}
