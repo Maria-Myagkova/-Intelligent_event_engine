@@ -11,15 +11,13 @@ import numpy as np
 import pandas as pd
 
 
-def evaluate_catalog(ml_dir, pilot_audit, fns_history):
+def load_catalog_panel(ml_dir):
     compact = ml_dir / 'compact-signals'
     package_path = str(compact.resolve())
     if package_path not in sys.path:
         sys.path.insert(0, package_path)
-    from psb_signals.catalog import FAMILY_NAMES, read_catalog
-    from psb_signals.compact import forecast_panel, precision_and_f1
-    from psb_signals.modeling import evaluate
-    from psb_signals.panel import SPLITS, feature_context
+    from psb_signals.catalog import read_catalog
+    from psb_signals.panel import SPLITS
     from psb_signals.train_compact import load_panel_files
 
     triggers = read_catalog(compact / 'data' / 'trigger_catalog.csv')
@@ -39,13 +37,22 @@ def evaluate_catalog(ml_dir, pilot_audit, fns_history):
         (outcomes.triggers < 0) | (outcomes.triggers > np.array([t.horizon_days for t in triggers]))
     ):
         raise ValueError('Разметка исходов выходит за пределы горизонта каталога')
+    return triggers, saved['forecast'], panel, outcomes
+
+
+def evaluate_catalog(ml_dir, pilot_audit, fns_history):
+    triggers, forecast, panel, outcomes = load_catalog_panel(ml_dir)
+    from psb_signals.catalog import FAMILY_NAMES
+    from psb_signals.compact import forecast_panel, precision_and_f1
+    from psb_signals.modeling import evaluate
+    from psb_signals.panel import SPLITS, feature_context
 
     records = []
     cache = feature_context(panel)
     for phase in ('test', 'stress'):
         mask = panel.split == SPLITS.index(phase)
         days = outcomes.triggers[mask]
-        for model, estimator in [('LightGBM', saved['forecast']), ('Правило', None)]:
+        for model, estimator in [('LightGBM', forecast), ('Правило', None)]:
             scores = forecast_panel(estimator, panel, cache, triggers, mask)
             if scores.shape != days.shape or not np.isfinite(scores).all():
                 raise ValueError('Получены неполные оценки по каталогу')
@@ -67,7 +74,7 @@ def evaluate_catalog(ml_dir, pilot_audit, fns_history):
     metrics = pd.DataFrame(records)
     group_cols = ['ap', 'precision_at_5pct', 'recall_at_5pct', 'f1_at_5pct', 'precision_at_10pct']
     summary = metrics.groupby(['phase', 'model'], as_index=False)[group_cols].mean()
-    recorded = pd.read_csv(compact / 'results' / 'forecast_comparison.csv')
+    recorded = pd.read_csv(ml_dir / 'compact-signals' / 'results' / 'forecast_comparison.csv')
     replay = summary[summary.model.eq('LightGBM')].set_index('phase').loc[['test', 'stress']]
     expected = recorded[recorded.architecture.eq('compact')].set_index('phase').loc[['test', 'stress']]
     common = ['ap', 'precision_at_5pct', 'f1_at_5pct']

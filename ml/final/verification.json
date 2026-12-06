@@ -4,17 +4,17 @@
     {
       "run": 1,
       "input": "independent clean copy of repository notebook",
-      "executed_code_cells": 16,
+      "executed_code_cells": 17,
       "errors": 0
     },
     {
       "run": 2,
       "input": "independent clean copy of repository notebook",
-      "executed_code_cells": 16,
+      "executed_code_cells": 17,
       "errors": 0
     }
   ],
-  "notebook_code_sha256": "412870e24006e46894ac4c51d45d45f2867c8876be8d3778388094ddbba87129",
+  "notebook_code_sha256": "98fe1bda791d90e7219eb009bb49fbab9290b1ac486082a36f619af6ebd938e5",
   "matching_csv_tables": 25,
   "matching_csv_names": [
     "catalogue_architectures.csv",
@@ -50,6 +50,8 @@
   "notebook_checks": {
     "forecast_catalog_triggers": 113,
     "trigger_metric_rows": 452,
+    "forecast_model_comparison_rows": 30,
+    "selected_forecast_ensemble": "LightGBM + CatBoost (50%)",
     "reference_checks": "passed",
     "tabular_targets": [
       "T001",
@@ -69,5 +71,13 @@
     "fns_forward_state": "awaiting_release",
     "bank_export_state": "awaiting_operational_export"
   },
-  "unchanged_previous_csv_tables": 22
+  "unchanged_previous_csv_tables": 25,
+  "model_comparison": {
+    "reproduced_runs": 2,
+    "matched_metric_rows": 30,
+    "notebook_input_csv_files": [
+      "forecast_ensemble_intervals.csv",
+      "forecast_model_comparison.csv"
+    ]
+  }
 }
