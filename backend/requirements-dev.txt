@@ -1,0 +1,3 @@
+-r requirements.txt
+-r ../ml/compact-signals/requirements.txt
+pytest==8.3.5

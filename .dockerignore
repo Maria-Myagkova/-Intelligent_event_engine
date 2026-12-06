@@ -10,3 +10,10 @@ frontend/node_modules
 frontend/dist
 **/__pycache__
 .env
+.env.*
+!.env.example
+*.log
+.pytest_cache
+backend/tests
+**/*.tsbuildinfo
+**/*.executed.ipynb

@@ -2,6 +2,8 @@
 __pycache__/
 .pytest_cache/
 .env
+.env.*
+!.env.example
 .codex-tmp/
 node_modules/
 dist/
@@ -13,4 +15,5 @@ ml/compact-signals/data/*
 /ml/final/private/
 *.log
 *.tsbuildinfo
+*.executed.ipynb
 .DS_Store

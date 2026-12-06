@@ -1,3 +1,0 @@
--r requirements.txt
-catboost==1.2.8
-lightgbm==4.6.0
