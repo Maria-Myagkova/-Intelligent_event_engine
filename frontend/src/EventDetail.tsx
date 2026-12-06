@@ -7,6 +7,10 @@ import { actionFor, actionHeading, actionKindLabels, eventName, formatDay, forma
 import type { EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
 
+function withoutFinalPeriod(text: string) {
+  return text.replace(/\.+\s*$/u, '')
+}
+
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
   const href = sourceUrl(url)
   return href && <a href={href} target="_blank" rel="noopener noreferrer">{label} ↗</a>
@@ -21,7 +25,7 @@ function ProofItem({ proof, sourcePage }: { proof: Proof; sourcePage?: string | 
     : taxRecord ? 'Скачать выпуск с записью компании (ZIP)' : 'Скачать выпуск ФНС (ZIP)'
   return <div className="rm-proof-item">
     {previousDay ? <p>Проверен предыдущий выпуск ФНС от <time dateTime={previousDate}>{previousDay}</time></p>
-      : taxRecord ? <p>{proof.quote}</p> : <blockquote>{proof.quote}</blockquote>}
+      : taxRecord ? <p>{withoutFinalPeriod(proof.quote)}</p> : <blockquote>{withoutFinalPeriod(proof.quote)}</blockquote>}
     {proof.url !== sourcePage && <SourceLink url={proof.url} />}
     <SourceLink url={proof.release_url} label={archiveLabel} />
     {proof.locator && <details className="rm-proof-locator">
@@ -135,12 +139,12 @@ function Sources({ event, action, refresh }: { event: EventCard; action: Manager
       {event.source.source_as_of && ` · Данные на ${formatDay(event.source.source_as_of)}`}
       {event.period && event.period !== event.source.source_as_of && ` · Период события ${formatDay(event.period)}`}
     </p>
-    {event.description && <blockquote>{event.description}</blockquote>}
+    {event.description && <blockquote>{withoutFinalPeriod(event.description)}</blockquote>}
     <SourceLink url={source.url} label={sourceLabel} />
-    {source.record_url && event.inn && <p className="rm-meta">Для поиска в реестре используйте ИНН {event.inn}.</p>}
+    {source.record_url && event.inn && <p className="rm-meta">Для поиска в реестре используйте ИНН {event.inn}</p>}
     {action && <div className="rm-proof-rules">
       <h3>{event.trigger_id ? 'Сработавший триггер' : 'Основание для рекомендации'}</h3>
-      <ul><li>{event.trigger_id && <Badge>{event.trigger_id}</Badge>}<div>{action.rule.name}<p className="rm-meta">{action.why}</p></div></li></ul>
+      <ul><li>{event.trigger_id && <Badge>{event.trigger_id}</Badge>}<div>{action.rule.name}<p className="rm-meta">{withoutFinalPeriod(action.why)}</p></div></li></ul>
     </div>}
     {event.display_facts.length > 0 && <SourceFacts facts={event.display_facts} />}
     {(extraProofs.length > 0 || extraRelease) && <details>
@@ -150,7 +154,7 @@ function Sources({ event, action, refresh }: { event: EventCard; action: Manager
     </details>}
     {(action || hasContext) && <details>
       <summary>Дополнительная проверка</summary>
-      {action && <p>{action.rule.checks}</p>}
+      {action && <p>{withoutFinalPeriod(action.rule.checks)}</p>}
       {company && <div className="rm-company">
         <strong>{company.name}</strong>
         <p className="rm-meta">{[
@@ -208,7 +212,7 @@ function HistoryEntries({ rows }: { rows: HistoryItem[] }) {
     return <li key={item.id}>
       <h3>{item.title}</h3>
       {tiles.length > 0 && <FactTiles tiles={tiles} className="rm-history-metrics" />}
-      {summary && summary !== item.title && <p className="rm-history-summary">{summary}</p>}
+      {summary && summary !== item.title && <p className="rm-history-summary">{withoutFinalPeriod(summary)}</p>}
       <div className="rm-history-footer">
         <p className="rm-meta">{item.source} · <time dateTime={item.date}>{formatDay(item.date)}</time>
           {item.stage === 'plan' ? ' · План' : item.stage === 'review' ? ' · Требует проверки' : ''}
@@ -261,15 +265,15 @@ function CompanyHistory({ event, refresh }: { event: EventCard; refresh: () => v
         {check.enabled && <button type="button" className="rm-secondary" disabled={checking || sending}
           onClick={() => void requestCheck()}>Проверить свежие данные</button>}
         {check.status !== 'idle' && <p role="status" className="rm-meta">
-          {messages[status]} {check.checked_at && ` ${formatStamp(check.checked_at)}.`} {modelMessage}
+          {withoutFinalPeriod(messages[status])} {check.checked_at && ` ${formatStamp(check.checked_at)}`} {withoutFinalPeriod(modelMessage)}
         </p>}
       </div>}
       {error && <p role="alert">{error}</p>}
-      {check?.report?.message && <p>{check.report.message}</p>}
+      {check?.report?.message && <p>{withoutFinalPeriod(check.report.message)}</p>}
       {history.length > 0 ? <HistoryEntries rows={history.slice(0, 5)} /> : <p>{
-        !event.inn ? 'Чтобы показать историю, нужен подтверждённый ИНН компании.'
-          : event.company_history ? 'В базе пока нет других событий по этому ИНН за последний год.'
-            : 'История для этого ИНН пока недоступна.'
+        !event.inn ? 'Чтобы показать историю, нужен подтверждённый ИНН компании'
+          : event.company_history ? 'В базе пока нет других событий по этому ИНН за последний год'
+            : 'История для этого ИНН пока недоступна'
       }</p>}
       {history.length > 5 && <details><summary>Ещё события ({history.length - 5})</summary><HistoryEntries rows={history.slice(5)} /></details>}
       {!!check?.report?.sources?.length && <details>
@@ -351,7 +355,7 @@ function CompletionForm({ event, title, onComplete }: {
             value={comment} aria-invalid={error} aria-describedby={error ? 'completion-error' : undefined}
             onChange={event => { setComment(event.target.value); setError(false) }} />
         </label>
-        {error && <p id="completion-error" role="alert">Укажите, чем закончилась работа по событию.</p>}
+        {error && <p id="completion-error" role="alert">Укажите, чем закончилась работа по событию</p>}
         <div className="rm-inline">
           <button type="submit" className="rm-primary">Сохранить в историю</button>
           <button type="button" className="rm-secondary" onClick={() => dialog.current?.close()}>Отмена</button>
@@ -433,18 +437,18 @@ function EventDetailBody({ id, work, onWorkChange, showMl }: {
         : event.lane === 'review' ? 'Уточнить событие и реквизиты'
           : event.lane === 'market' ? 'Оценить применимость публикации' : 'Предложение не сформировано'}</h2>
       {action
-        ? !action.products.length && action.next.replace(/\.$/, '') !== actionHeading(action) && <p>{action.next}</p>
+        ? !action.products.length && action.next.replace(/\.$/, '') !== actionHeading(action) && <p>{withoutFinalPeriod(action.next)}</p>
         : event.review_reasons.length > 0
-          ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
-          : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация.'
-            : 'В карточке недостаточно фактов о потребности в продукте.'}</p>}
+          ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{withoutFinalPeriod(reason)}</li>)}</ul>
+          : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация'
+            : 'В карточке недостаточно фактов о потребности в продукте'}</p>}
       {action?.context_evidence && <SourceLink url={action.context_evidence.url}
         label={`Подтверждение финансирования · ${action.context_evidence.source}`} />}
       {action?.products.map(product => <div key={product.id} className="rm-product-suggestion">
         {product.name !== actionHeading(action) && <h3>{product.name}</h3>}
-        <p>{product.reason}</p>
-        {product.condition && <p><strong>Когда подходит</strong> {product.condition}</p>}
-        <p className="rm-meta">{product.check}</p>
+        <p>{withoutFinalPeriod(product.reason)}</p>
+        {product.condition && <p><strong>Когда подходит</strong> {withoutFinalPeriod(product.condition)}</p>}
+        <p className="rm-meta">{withoutFinalPeriod(product.check)}</p>
         <SourceLink url={product.url} label="Условия продукта ПСБ" />
       </div>)}
       <div className="rm-inline">
