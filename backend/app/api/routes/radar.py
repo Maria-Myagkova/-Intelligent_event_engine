@@ -29,7 +29,7 @@ def companies(request: Request):
     today = datetime.now(MSK).date()
     with_products = {
         card["inn"] for card in store.events(signals=True, since=(today - timedelta(days=120)).isoformat(), today=today)
-        if card["action"]["products"]
+        if not card["demo_case"] and card["action"]["products"]
     }
     return {"items": [
         {"company_id": company.inn, "name": company.name, "active": company.active,
@@ -79,7 +79,10 @@ def event(key: str, request: Request, mode: Literal["real", "synthetic", "mixed"
     if not entry:
         raise HTTPException(404, "Событие не найдено")
     if 'company_check' in entry:
-        entry['company_check']['enabled'] = request.app.state.live and not demo and entry['identity']['status'] == 'verified'
+        entry['company_check']['enabled'] = (
+            request.app.state.live and not demo and not entry.get('demo_case')
+            and entry['identity']['status'] == 'verified'
+        )
     return entry
 
 @router.get("/api/v1/radar/companies/{inn}/history")
@@ -95,7 +98,7 @@ def refresh_company(key: str, request: Request):
     entry = store.event(key)
     if entry is None:
         raise HTTPException(404, 'Событие не найдено')
-    if not request.app.state.live or not entry['inn'] or entry['identity']['status'] != 'verified':
+    if entry['demo_case'] or not request.app.state.live or not entry['inn'] or entry['identity']['status'] != 'verified':
         raise HTTPException(409, 'Для этой карточки обновление источников недоступно')
     queued = store.queue_company_check(entry['inn'], key, force=True)
     request.app.state.scheduler.wake.set()

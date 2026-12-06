@@ -10,6 +10,7 @@ import httpx
 from backend.app.domain.models import Company, Event, MSK, iso_day, signature
 from backend.app.integrations.naurr import collect_naurr, public_directory, resolve_directory_company
 from backend.app.integrations.telegram import configured_channels, source_name, sync_channel
+from backend.app.services.opportunity_cases import add_opportunity_cases
 from backend.app.integrations.sources import (
     BY_INN, MATERIALS, NEWS_SOURCES, PROGRAMS, RSS_SOURCES, TENDERS, article_record,
     annual_financial_events, annual_registry_events, cache_fns_archive, contract_events, date_in_text, debt_appearances, debt_changes, debt_elements,
@@ -87,6 +88,7 @@ def add_seeds(store):
         coverage = store.folder / 'fns-debt-coverage.json'
         if saved.get('fns_debt_releases') and not coverage.exists():
             coverage.write_text(json.dumps(saved['fns_debt_releases'], ensure_ascii=False), encoding='utf8')
+    add_opportunity_cases(store)
 
 class Collector:
     def __init__(self, store):

@@ -264,6 +264,7 @@ export function Events({ work, today, onOpen }: {
               <strong>{actionHeading(action)}</strong>
               <span className="rm-pills">
                 <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{actionKindLabels[action.kind]}</Badge>
+                {event.demo_case && <Badge tone="neutral">Учебный сценарий</Badge>}
               </span>
             </> : <span className="rm-meta">{laneLabels[event.lane]}</span>}
             {work.get(event.id)?.status === 'active' && <Badge tone="ok">В работе</Badge>}

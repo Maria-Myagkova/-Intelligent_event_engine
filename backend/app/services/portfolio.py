@@ -21,7 +21,7 @@ def pilot_portfolio(store, company, today):
     cards = store.events(
         since=(today - timedelta(days=120)).isoformat(), inn=company.inn, today=today,
     ) if company.active else []
-    cards = [card for card in cards if card["source"]["published_at"] <= today.isoformat()]
+    cards = [card for card in cards if not card["demo_case"] and card["source"]["published_at"] <= today.isoformat()]
     actions = [card for card in cards if card["action"]]
     evidence = [
         {

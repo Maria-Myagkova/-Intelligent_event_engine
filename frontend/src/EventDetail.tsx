@@ -422,7 +422,7 @@ function EventDetailBody({ id, work, onWorkChange, showMl }: {
         <Badge tone={active || completed ? 'ok' : 'neutral'}>{completed ? 'Завершено' : active ? 'В работе' : 'Новое'}</Badge>
       </div>
       <h2 id="case-title">{title}</h2>
-      <p>{holder}{event.modality === 'plan' ? ' · План' : event.modality === 'hypothesis' ? ' · Предположение' : ''}</p>
+      <p>{holder}{event.demo_case ? ' · Учебный сценарий' : event.modality === 'plan' ? ' · План' : event.modality === 'hypothesis' ? ' · Предположение' : ''}</p>
     </header>
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
     <section className="rm-panel rm-case-action" aria-labelledby="action-title">

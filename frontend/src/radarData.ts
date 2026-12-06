@@ -33,6 +33,8 @@ export type EventCard = {
   lane: Lane
   action?: ManagerAction | null
   initial_sample?: boolean
+  demo_case?: boolean
+  opportunity_order?: number | null
   trigger_id?: string | null
   event_type: string
   subject: string

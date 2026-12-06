@@ -1,4 +1,34 @@
 {
+  "case_products": [
+    {
+      "id": "salary",
+      "name": "Зарплатный проект ПСБ",
+      "url": "https://www.psbank.ru/business/salaryprojects/salarypro",
+      "description": "Сервис перечисления зарплаты сотрудникам.",
+      "check": "Уточнить число сотрудников и как сейчас перечисляется зарплата."
+    },
+    {
+      "id": "business_card",
+      "name": "Бизнес-карта ПСБ",
+      "url": "https://www.psbank.ru/business/cards/offers",
+      "description": "Карта для оплаты расходов компании.",
+      "check": "Уточнить число пользователей, виды расходов и лимиты."
+    },
+    {
+      "id": "deposits",
+      "name": "Депозиты для бизнеса ПСБ",
+      "url": "https://www.psbank.ru/business/deposits",
+      "description": "Размещение временно свободных средств компании.",
+      "check": "Уточнить сумму, срок и необходимость досрочного доступа к средствам."
+    },
+    {
+      "id": "trade_acquiring",
+      "name": "Торговый эквайринг ПСБ",
+      "url": "https://www.psbank.ru/business/acquiring/trade",
+      "description": "Приём безналичной оплаты на торговой точке.",
+      "check": "Уточнить формат точки, оборот и нужное количество терминалов."
+    }
+  ],
   "products": [
     {
       "id": "guarantee",
