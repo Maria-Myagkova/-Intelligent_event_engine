@@ -8,7 +8,7 @@
 }
 
 #radar-manager.rm-access > .rm-access-card {
-  width:min(100%,460px);
+  width:min(100%,520px);
   margin:0;
   border:0;
   padding:clamp(22px,5vw,38px);

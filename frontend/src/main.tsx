@@ -6,11 +6,14 @@ import { EventDetail } from './EventDetail'
 import { Access } from './Access'
 import type { SignedIn } from './Access'
 import { CompanyProducts } from './CompanyProducts'
+import { Brand, NavIcon } from './Brand'
 import { dayKey, radarLink } from './radarData'
 import { readWork, workKey } from './eventWork'
 import type { EventWork } from './eventWork'
 import './style.css'
 import './radar.css'
+import './psb.css'
+import './eventDetail.css'
 
 const navigation = {
   events: { label: 'Лента событий', icon: 'events' },
@@ -20,6 +23,7 @@ const navigation = {
   catalog: { label: 'Каталог триггеров', icon: 'catalog' },
 }
 type Section = keyof typeof navigation
+const sidebarSections: Section[] = ['events', 'dashboard', 'history', 'catalog']
 type Route = { section: Section; id?: string }
 function readRoute(hash = window.location.hash): Route {
   const [path, encodedId] = hash.slice(1).split('?')[0].split('/')
@@ -90,20 +94,23 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
 
   return <div id="radar-manager">
     <aside className="rm-sidebar">
-      <a className="rm-brand" href={radarLink('events', undefined)}><span className="rm-mark" aria-hidden="true" />ПСБ Радар</a>
+      <a className="rm-brand-link" aria-label="ПСБ Радар — лента событий" href={radarLink('events', undefined)}><Brand /></a>
+      <div className="rm-nav-label">Рабочее пространство</div>
       <nav aria-label="Разделы">
-        {Object.entries(navigation).map(([section, { label, icon }]) => <a key={section} href={radarLink(section, undefined)}
+        {sidebarSections.map(section => <a key={section} href={radarLink(section, undefined)}
           aria-current={route.section === section ? 'page' : undefined}>
-          <span className="rm-nav-icon" data-icon={icon} aria-hidden="true" />{label}
+          <NavIcon name={navigation[section].icon} />{navigation[section].label}
         </a>)}
       </nav>
+      <div className="rm-segment"><span>Отраслевой фокус</span><strong>Робототехника, автоматизация и приборостроение</strong><span className="rm-segment-tag">Корпоративный бизнес</span></div>
       <div className="rm-session-actions">
-        {session.role === 'demo' && <span className="rm-meta">Демо · публичные данные</span>}
+        <div className="rm-user"><span className="rm-avatar" aria-hidden="true">{session.role === 'demo' ? 'Д' : 'П'}</span><span><strong>{session.role === 'demo' ? 'Демонстрация' : session.label || 'Сотрудник ПСБ'}</strong><small>{session.role === 'admin' ? 'Администратор' : session.role === 'demo' ? 'Публичные данные' : 'Рабочий кабинет'}</small></span></div>
         {session.role === 'admin' && <a className="rm-secondary" href="#admin">Ключи доступа</a>}
         <button className="rm-secondary" type="button" onClick={exit}>{session.role === 'demo' ? 'Войти по ключу' : 'Выйти'}</button>
       </div>
-      <div className="rm-segment"><span>Сегмент</span><strong>Робототехника, автоматизация и приборостроение</strong></div>
     </aside>
+    <div className="rm-workspace">
+    <header className="rm-topbar"><div><span>Корпоративный бизнес</span><span aria-hidden="true">/</span><strong>{navigation[route.section].label}</strong></div><span className="rm-environment">{session.role === 'demo' ? 'Демо-режим' : 'Кабинет менеджера'}</span></header>
     <main className="rm-main">
       {!storageAvailable && <p className="rm-storage-status" role="status">Статус работы доступен до закрытия страницы.</p>}
       {visitedFeed && <div hidden={route.section !== 'events'}>
@@ -123,6 +130,8 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
         setRoute({ section: 'catalog', id })
       }} />}
     </main>
+    <footer className="rm-workspace-footer"><span>ПСБ Радар · События и возможности для бизнеса</span><span>Данные из открытых источников</span></footer>
+    </div>
   </div>
 }
 

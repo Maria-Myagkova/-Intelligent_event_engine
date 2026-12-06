@@ -6,6 +6,8 @@ import { PublicationMl } from './MlResults'
 import { actionFor, actionHeading, actionKindLabels, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
+import { isMetric } from './eventFacts'
+import type { Fact } from './eventFacts'
 
 function SourceLink({ url, label = 'Открыть источник' }: { url?: string | null; label?: string }) {
   const href = sourceUrl(url)
@@ -19,14 +21,6 @@ function ProofItem({ proof, sourcePage }: { proof: Proof; sourcePage?: string | 
     {proof.url !== sourcePage && <SourceLink url={proof.url} />}
     <SourceLink url={proof.release_url} label="Скачать выпуск ФНС (ZIP)" />
   </div>
-}
-
-type Fact = EventCard['display_facts'][number]
-
-function isMetric({ label, value }: Fact) {
-  const identifier = /(?:^|\s)(?:номер|код|идентификатор|инн|огрн|оквэд|дата|период)(?:\s|$)/iu
-  const quantity = /^[+−-]?\d+(?:\s\d{3})*(?:[.,]\d+)?(?:\s*(?:₽|%|руб\.?|RUB|USD|EUR|[$€]|дн\.?|день|дня|дней))?$/iu
-  return !identifier.test(label.trim()) && (typeof value === 'number' || quantity.test(value.trim()))
 }
 
 function FactTiles({ tiles, className = '' }: { tiles: (Fact & { metric: boolean })[]; className?: string }) {

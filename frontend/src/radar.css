@@ -15,18 +15,18 @@
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
   #radar-manager {
-    --violet:#3021ae; --violet-deep:#231876; --ink:#181443; --muted:#554e6d; --lav:#f1edfc; --soft:#f9f7fe; --line:#e4ddf3; --white:#fff;
-    --orange:#ff682f; --peach:#ffe4d5; --rust:#8a341b; --green:#245c46; --mint:#e7f4ed; --rose:#fae8ee; --berry:#8e2d4d;
-    --radius:24px;
-    --radius-large:32px;
-    --radius-control:16px;
+    --violet:#3d348b; --violet-deep:#29245c; --ink:#202035; --muted:#686879; --lav:#f0eef8; --soft:#f7f7fa; --line:#e7e7ee; --white:#fff;
+    --orange:#f26126; --peach:#fff0e7; --rust:#a34216; --green:#237052; --mint:#eaf5ef; --rose:#fceced; --berry:#a23545;
+    --radius:16px;
+    --radius-large:24px;
+    --radius-control:8px;
     --control-height:48px;
     --text-size:17px;
     --label-size:16px;
-    --caption-size:15px;
-    --weight-body:550;
-    --weight-label:700;
-    --weight-heading:750;
+    --caption-size:14px;
+    --weight-body:500;
+    --weight-label:600;
+    --weight-heading:700;
     display:grid; grid-template-columns:244px minmax(0,1fr);
     background:var(--lav); color:var(--ink); color-scheme:light; min-height:100vh;
     font:var(--weight-body) var(--text-size)/1.5 Manrope,system-ui,sans-serif; text-align:left;
@@ -93,7 +93,7 @@
   #radar-manager .rm-case-title p {font-size:18px;margin-top:8px;overflow-wrap:anywhere}
   #radar-manager .rm-case-title .rm-pills {gap:7px;margin-bottom:12px}
   #radar-manager .rm-case-action, #radar-manager .rm-case-proof {padding:clamp(16px,2.2vw,24px)}
-  #radar-manager .rm-case-action {border-left:4px solid var(--orange);margin-bottom:16px}
+  #radar-manager .rm-case-action {margin-bottom:24px}
   #radar-manager .rm-case-action h2 {margin-top:6px}
   #radar-manager .rm-case-action p {line-height:1.55;margin-top:8px}
   #radar-manager .rm-case-action .rm-inline {margin-top:18px;gap:9px}
@@ -123,7 +123,6 @@
   #radar-manager .rm-cat:focus-visible {outline-offset:-3px}
   #radar-manager .rm-cat:hover {background:var(--soft)}
   #radar-manager .rm-cat[aria-pressed="true"] {background:var(--lav);color:var(--violet-deep)}
-  #radar-manager .rm-cat[aria-pressed="true"]::after {position:absolute;z-index:1;content:"";top:50%;left:100%;width:calc(var(--catalog-gap) + 3px);height:3px;border-radius:3px;background:var(--violet)}
   #radar-manager .rm-cat strong {font-size:var(--text-size);font-weight:var(--weight-heading);line-height:1.3}
   #radar-manager .rm-cat .rm-stack {gap:4px}
   #radar-manager .rm-cat-icon {display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:12px;background:var(--lav);color:var(--violet-deep)}
@@ -131,7 +130,7 @@
   #radar-manager .rm-catalog-chevron {display:block;width:8px;height:8px;margin-inline:4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;color:var(--violet-deep);transform:rotate(45deg)}
   #radar-manager .rm-feed-filter-toggle[aria-expanded="true"] .rm-catalog-chevron,
   #radar-manager .rm-rule[open] .rm-catalog-chevron {transform:rotate(225deg)}
-  #radar-manager .rm-catalog-rules {container:catalog-rules / inline-size;align-self:stretch;border-left:3px solid var(--violet);background:linear-gradient(90deg,var(--lav),var(--soft) 32px,var(--white) 55%);scroll-margin-top:12px}
+  #radar-manager .rm-catalog-rules {container:catalog-rules / inline-size;align-self:stretch;background:var(--white);scroll-margin-top:12px}
   #radar-manager .rm-catalog-rules-heading {display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;overflow-wrap:anywhere}
   #radar-manager .rm-catalog-share {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 12px;padding:8px 16px;border-bottom:1px solid var(--line)}
   #radar-manager .rm-catalog-share input {width:min(100%,360px)}
@@ -151,7 +150,7 @@
   }
   #radar-manager summary {font-size:var(--label-size);font-weight:var(--weight-heading);color:var(--violet-deep)}
   #radar-manager details .rm-meta {margin-top:5px}
-  #radar-manager blockquote {background:var(--lav);margin:8px 0;padding:11px 13px;border-left:3px solid var(--orange);border-radius:0 var(--radius-control) var(--radius-control) 0;font-size:var(--text-size)}
+  #radar-manager blockquote {background:var(--soft);margin:8px 0;padding:16px;border:0;border-radius:var(--radius-control);font-size:var(--text-size)}
   #radar-manager a {color:var(--violet-deep);font-size:var(--label-size)}
   #radar-manager .rm-feed-filters {display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr)) minmax(0,1.2fr);gap:12px;padding:clamp(14px,2vw,22px) clamp(14px,2vw,22px) 8px}
   #radar-manager .rm-feed-head {position:sticky;z-index:2;top:0;background:var(--white);border-radius:var(--radius) var(--radius) 0 0;border-bottom:1px solid var(--line)}
@@ -164,7 +163,6 @@
   #radar-manager .rm-text-button {min-height:44px;padding:4px 8px;border:0;border-radius:12px;background:transparent;color:var(--violet-deep);font-size:14px;font-weight:var(--weight-label)}
   #radar-manager .rm-text-button:hover {background:var(--lav)}
   #radar-manager .rm-event {align-items:center;width:100%;padding:16px clamp(14px,2vw,22px);border-bottom:1px solid var(--line);background:var(--white)}
-  #radar-manager .rm-event[data-urgent="true"] {box-shadow:inset 3px 0 var(--orange)}
   #radar-manager .rm-event-name {font-size:var(--label-size);color:var(--ink)}
   #radar-manager .rm-history-entry {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:12px 20px}
   #radar-manager .rm-history-entry:first-child {border-radius:var(--radius) var(--radius) 0 0}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from './api'
+import { Brand } from './Brand'
 import './access.css'
 
 const accessApi = '/api/v1/access'
@@ -12,10 +13,6 @@ type IssuedKey = AccessKey & { key: string }
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Запрос не удалось выполнить.'
-}
-
-function Brand() {
-  return <span className="rm-brand"><span className="rm-mark" aria-hidden="true" />ПСБ Радар</span>
 }
 
 function AccessFrame({ children }: { children: ReactNode }) {

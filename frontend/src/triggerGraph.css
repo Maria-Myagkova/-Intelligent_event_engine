@@ -1,0 +1,59 @@
+#radar-manager .rm-graph-examples { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-block: 8px 24px; }
+#radar-manager .rm-graph-examples > span { margin-right: 4px; }
+#radar-manager .rm-graph-examples button { display: grid; gap: 4px; text-align: left; padding: 12px 16px; max-width: 260px; font-size: 14px; }
+#radar-manager .rm-graph-examples button > span { font-size: 12px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#radar-manager .rm-graph-examples [aria-pressed="true"] { background: var(--lav); border-color: var(--control-border); }
+#radar-manager .rm-graph-current { padding-block: 4px 12px; gap: 8px; }
+#radar-manager .rm-graph-node { padding: 16px; }
+#radar-manager .rm-graph-node-head { align-items: start; }
+#radar-manager .rm-graph-node-head .rm-pill { font-size: 12px; }
+#radar-manager .rm-graph-detail { margin-top: 24px; }
+#radar-manager .rm-graph-detail-head { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 20px; }
+#radar-manager .rm-graph-detail-head h3 { margin-top: 8px; line-height: 1.5; }
+#radar-manager .rm-graph-evidence { padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); overflow-wrap: anywhere; }
+#radar-manager .rm-graph-evidence + .rm-graph-evidence { margin-top: 16px; }
+#radar-manager .rm-graph-evidence > header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+#radar-manager .rm-graph-evidence > header > div { flex: 1 1 300px; min-width: 0; }
+#radar-manager .rm-graph-evidence h3 { margin-top: 8px; font-size: 21px; line-height: 1.45; }
+#radar-manager .rm-graph-evidence > .rm-meta { font-size: 14px; }
+#radar-manager .rm-graph-description { margin-top: 20px; font-size: 16px; line-height: 1.75; }
+#radar-manager .rm-graph-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; }
+#radar-manager .rm-graph-facts [data-wide="true"] { grid-column: 1 / -1; }
+#radar-manager .rm-graph-facts > div { padding: 20px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); }
+#radar-manager .rm-graph-facts dt { font-size: 13px; color: var(--muted); }
+#radar-manager .rm-graph-facts dd { font-size: 16px; font-weight: 600; margin: 8px 0 0; line-height: 1.6; }
+#radar-manager .rm-graph-facts [data-metric="true"] { background: var(--metric-surface); border-color: var(--metric-border); }
+#radar-manager .rm-graph-facts [data-metric="true"] dt { color: var(--metric-label); }
+#radar-manager .rm-graph-facts [data-metric="true"] dd { font-size: 26px; font-weight: 750; letter-spacing: -.025em; }
+#radar-manager .rm-graph-checks { margin-top: 20px; padding: 16px 20px; background: var(--soft); border-radius: 12px; }
+#radar-manager .rm-graph-checks h4 { margin: 0 0 8px; font-size: 14px; }
+#radar-manager .rm-graph-checks ul { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.75; }
+#radar-manager .rm-graph-evidence .rm-graph-actions { margin-top: 24px; gap: 12px; }
+#radar-manager .rm-context-switch { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 8px 20px; }
+#radar-manager .rm-context-switch [aria-pressed="true"] { background: var(--lav); color: var(--violet-deep); }
+#radar-manager .rm-graph-missing { display: grid; justify-items: start; gap: 16px; background: var(--soft); border-radius: 12px; padding: 24px; overflow-wrap: anywhere; }
+#radar-manager .rm-graph-missing h4 { margin: 0; font-size: 18px; }
+#radar-manager .rm-graph-missing p { font-size: 16px; line-height: 1.7; }
+#radar-manager .rm-graph-missing > div { display: grid; gap: 8px; }
+#radar-manager .rm-graph-missing > div > strong { font-size: 14px; }
+#radar-manager .rm-graph-missing a { display: inline-flex; align-items: center; }
+#radar-manager .rm-graph-forecast-note { margin-top: 20px; font-size: 13px; }
+#radar-manager .rm-graph-catalog-link { display: inline-block; margin-top: 12px; padding-block: 8px; font-size: 14px; }
+#radar-manager .rm-graph-load-status { padding: 16px; margin-bottom: 16px; background: var(--peach); border-radius: 8px; font-size: 14px; }
+@media (max-width: 1200px) and (min-width: 901px) {
+  #radar-manager .rm-graph-flow, #radar-manager .rm-graph-branch { gap: 16px; }
+  #radar-manager .rm-graph-node { padding: 12px; font-size: 15px; }
+  #radar-manager .rm-graph-node-head .rm-pill { font-size: 11px; }
+}
+@media (max-width: 620px) {
+  #radar-manager .rm-graph-evidence, #radar-manager .rm-graph-missing { padding: 20px 16px; }
+  #radar-manager .rm-graph-evidence h3 { font-size: 19px; }
+  #radar-manager .rm-graph-facts > div { padding: 16px; }
+  #radar-manager .rm-graph-facts { grid-template-columns: minmax(0, 1fr); }
+  #radar-manager .rm-graph-facts [data-metric="true"] dd { font-size: 24px; }
+  #radar-manager .rm-graph-examples { align-items: stretch; gap: 8px; }
+  #radar-manager .rm-graph-examples > span { width: 100%; }
+  #radar-manager .rm-graph-examples button { flex: 1 1 130px; min-width: 0; max-width: none; padding: 12px; }
+  #radar-manager .rm-graph-checks { padding: 16px; }
+  #radar-manager .rm-graph-evidence .rm-graph-actions a { width: 100%; justify-content: center; text-align: center; }
+}
