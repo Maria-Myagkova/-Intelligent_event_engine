@@ -56,6 +56,10 @@ def add_seeds(store):
     for row in fixtures["articles"]:
         if event := news_event(row, current):
             seed_events.append(event)
+    seed_events.extend(
+        Event(kind="telegram_news_review", stage="review", scope="market", **row)
+        for row in fixtures["telegram_news"]
+    )
     for row in fixtures["support"]:
         if row["inn"] in current:
             seed_events.extend(choose_support(support_events(row["records"], current[row["inn"]])))
