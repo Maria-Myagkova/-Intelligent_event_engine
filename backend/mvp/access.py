@@ -17,7 +17,7 @@ COOKIE = 'radar_session'
 SESSION_SECONDS = 8 * 60 * 60
 PREFIX = '/api/v1/access'
 PUBLIC_ACCESS = {f'{PREFIX}/{action}' for action in ('session', 'login', 'demo', 'logout')}
-DEMO_READ = re.compile(r'/api/v1/radar/(?:events(?:/[^/]+)?|companies/\d{10,12}/history)')
+DEMO_READ = re.compile(r'/api/v1/radar/(?:events(?:/[^/]+)?|companies(?:/\d{10,12}/(?:history|products))?)')
 DEMO_ML_READ = {f'/api/v1/radar/ml/{path}' for path in ('benchmark', 'trigger-benchmark', 'fns-queue')}
 
 

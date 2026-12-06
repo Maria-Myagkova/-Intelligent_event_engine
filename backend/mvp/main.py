@@ -1,5 +1,6 @@
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
 import os
 from typing import Literal
@@ -8,9 +9,12 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 
 from .access import AccessStore, protect_api, router as access_router
+from .domain import MSK
 from .ingestion import Collector, Scheduler, add_seeds
 from .ml import router as ml_router
+from .portfolio import pilot_portfolio
 from .priority import router as priority_router, scoring_directory
+from .product_recommender import product_recommender
 from .store import Store
 from .synthetic import router as synthetic_router
 from .synthetic_feed import combined_card, combined_page, synthetic_feed
@@ -30,6 +34,7 @@ def create_app(folder=None, live=None, seed=True, frontend=None, *, access_enabl
 
     @asynccontextmanager
     async def lifespan(api):
+        product_recommender()
         store = api.state.store = Store(Path(folder))
         if seed:
             add_seeds(store)
@@ -65,6 +70,29 @@ def create_app(folder=None, live=None, seed=True, frontend=None, *, access_enabl
     @api.get("/api/v1/radar/synthetic/clock")
     def synthetic_clock():
         return {"as_of": synthetic_feed(scoring_directory()).as_of}
+
+    @api.get("/api/v1/radar/companies")
+    def companies(request: Request):
+        store = event_store(request)
+        today = datetime.now(MSK).date()
+        with_products = {
+            card["inn"] for card in store.events(signals=True, since=(today - timedelta(days=120)).isoformat(), today=today)
+            if card["action"]["products"]
+        }
+        return {"items": [
+            {"company_id": company.inn, "name": company.name, "active": company.active,
+             "has_products": company.inn in with_products}
+            for company in sorted(store.companies().values(),
+                                  key=lambda item: (item.inn not in with_products, item.name.casefold(), item.inn))
+        ]}
+
+    @api.get("/api/v1/radar/companies/{inn}/products")
+    def company_products(inn: str, request: Request):
+        store = event_store(request)
+        company = store.companies().get(inn)
+        if company is None:
+            raise HTTPException(404, "Компания отсутствует в справочнике пилота")
+        return pilot_portfolio(store, company, datetime.now(MSK).date())
 
     @api.get("/api/v1/radar/events")
     def events(request: Request, lane: str | None = None, event_type: str | None = None,

@@ -4,6 +4,7 @@ services:
     ports: ["127.0.0.1:8765:8000"]
     environment:
       MVP_LIVE: ${MVP_LIVE:-1}
+      MVP_TELEGRAM_PUBLIC_CHANNELS: ${MVP_TELEGRAM_PUBLIC_CHANNELS:-}
       MVP_DATA_DIR: /app/data/mvp
       RADAR_ADMIN_KEY: ${RADAR_ADMIN_KEY:-}
       RADAR_SECURE_COOKIE: ${RADAR_SECURE_COOKIE:-0}

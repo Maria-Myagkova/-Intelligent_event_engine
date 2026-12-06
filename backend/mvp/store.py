@@ -32,7 +32,6 @@ def visible_facts(data):
     return [{"label": k, "value": v} for k, v in data.items()
             if k[:1].isupper() and v is not None and v != ""]
 
-
 def snapshot_day(item):
     return item.occurred or item.published
 
@@ -64,11 +63,12 @@ def timeline(history, current=None):
         for item in distinct[:20]
     ]
 
-def card(event, observed, current, *, today=None, history=()):
+
+def card(event, observed, current, *, today=None, history=(), allow_products=True):
     if event.company and event.company.inn in current:
         event = replace(event, company=current[event.company.inn])
     company = event.company
-    action = refine_with_history(event, recommend(event, today=today), history)
+    action = refine_with_history(event, recommend(event, today=today, allow_products=allow_products), history)
     ready = bool(company and company.active and event.stage != "review")
     lane = "market" if event.scope == "market" else "ready" if ready else "review"
     reasons = list(event.notes)
@@ -93,7 +93,7 @@ def card(event, observed, current, *, today=None, history=()):
         "subject": company.name if company else event.title, "inn": company.inn if company else None,
         "description": event.description, "modality": event.stage, "period": event.occurred,
         "observed_at": observed, "action": action, "initial_sample": event.baseline,
-        "trigger_id": action["rule"]["id"] if action else TRIGGER_BY_KIND.get(event.kind),
+        "trigger_id": TRIGGER_BY_KIND.get(event.kind),
         "source": {"name": event.source, **source_links(event.url), "published_at": event.published,
                    "published_at_precision": "day",
                    "source_as_of": event.occurred if event.kind.startswith("tax_") else None},
@@ -169,7 +169,8 @@ class Store:
         with self.connection() as db:
             return [dict(r) for r in db.execute("SELECT * FROM sources ORDER BY id")]
 
-    def events(self, lane=None, kind=None, signals=False, since=None, inn=None):
+    def events(self, lane=None, kind=None, signals=False, since=None, inn=None, *, today=None):
+        today = today or datetime.now(MSK).date()
         current = self.companies()
         sql = "SELECT * FROM events"
         conditions, args = [], []
@@ -186,13 +187,17 @@ class Store:
             rows = db.execute(sql, args).fetchall()
             funding = {}
             for row in db.execute("""SELECT body FROM events WHERE json_extract(body, '$.facts.funding_received') = 1
-                                     AND published >= ?""", ((datetime.now(MSK).date() - timedelta(days=365)).isoformat(),)):
+                                     AND published BETWEEN ? AND ?""",
+                                  ((today - timedelta(days=365)).isoformat(), today.isoformat())):
                 item = decode_event(row['body'])
                 if item.company:
                     funding.setdefault(item.company.inn, []).append(item)
         entries = [(decode_event(row['body']), row['observed']) for row in rows]
-        cards = [card(item, observed, current, history=funding.get(item.company.inn, ()) if item.company else ())
-                 for item, observed in entries]
+        cards = [
+            card(item, observed, current, today=today,
+                 history=funding.get(item.company.inn, ()) if item.company else ())
+            for item, observed in entries
+        ]
         return [item for item in cards if (not lane or item["lane"] == lane)
                 and (not kind or item["event_type"] == kind) and (not signals or item["action"])]
 
@@ -267,18 +272,18 @@ class Store:
             rows = db.execute('SELECT body, observed, changed FROM events ORDER BY published, id').fetchall()
         return [(decode_event(row['body']), row['observed'], row['changed']) for row in rows]
 
-    def add(self, event, notify=True):
+    def add(self, event, notify=True, *, replace_existing=True):
         if not event.url or not re.match(r"^\d{4}-\d{2}-\d{2}$", event.published):
             raise ValueError("Нужны URL и дата публикации")
         at = now()
-        action = recommend(event)
+        action = recommend(event) if notify else None
         payload = asdict(event)
         # UI display position and notification identity use distinct keys.
         revision = signature({k: v for k, v in payload.items() if k not in {"baseline", "company"}})
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             old = db.execute("SELECT * FROM events WHERE id=?", (event.key,)).fetchone()
-            if old and (old["revision"] == revision or event.baseline):
+            if old and (not replace_existing or old["revision"] == revision or event.baseline):
                 return False
             if old:
                 payload["baseline"] = decode_event(old["body"]).baseline
@@ -299,8 +304,9 @@ class Store:
                                  event.facts.get("Сумма на дату среза")])
                 notification = {"inn": event.company.inn, "company": event.company.name,
                                 "event": event.title,
-                                "signal": action["rule"]["product"] if action else "Новое подтверждённое событие",
-                                "kind": action["kind"] if action else "event", "url": event.url}
+                                "signal": action["headline"] if action else "Новое подтверждённое событие",
+                                "kind": action["kind"] if action and action["kind"] != "clarify" else "event",
+                                "url": event.url}
                 db.execute("INSERT OR IGNORE INTO notifications(event_id,business_key,body,created_at) VALUES(?,?,?,?)",
                            (event.key, key, write_json(notification), at))
         return True

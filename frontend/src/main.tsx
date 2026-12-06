@@ -5,6 +5,7 @@ import { Dashboard } from './Dashboard'
 import { EventDetail } from './EventDetail'
 import { Access } from './Access'
 import type { SignedIn } from './Access'
+import { CompanyProducts } from './CompanyProducts'
 import { dayKey, radarLink } from './radarData'
 import { readWork, workKey } from './eventWork'
 import type { EventWork } from './eventWork'
@@ -13,6 +14,7 @@ import './radar.css'
 
 const navigation = {
   events: { label: 'Лента событий', icon: 'events' },
+  products: { label: 'Продукты ПСБ', icon: 'products' },
   dashboard: { label: 'Дашборд', icon: 'dashboard' },
   history: { label: 'История', icon: 'history' },
   catalog: { label: 'Каталог триггеров', icon: 'catalog' },
@@ -21,7 +23,7 @@ type Section = keyof typeof navigation
 type Route = { section: Section; id?: string }
 function readRoute(hash = window.location.hash): Route {
   const [path, encodedId] = hash.slice(1).split('?')[0].split('/')
-  const section = path === 'catalog' || path === 'history' || path === 'dashboard' ? path : 'events'
+  const section = path === 'catalog' || path === 'history' || path === 'dashboard' || path === 'products' ? path : 'events'
   try {
     const id = (path === 'signals' || path === section) && encodedId ? decodeURIComponent(encodedId) : undefined
     return { section, id: id && !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id) ? id : undefined }
@@ -108,6 +110,7 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
           onOpen={id => setRoute({ section: 'events', id })} />
       </div>}
       {route.section === 'dashboard' && <Dashboard today={today} work={work} />}
+      {route.section === 'products' && <CompanyProducts companyId={route.id} />}
       {route.section === 'history' && <History work={work}
         onOpen={id => setRoute({ section: 'history', id })} />}
       {route.id && (route.section === 'events' || route.section === 'history') && (

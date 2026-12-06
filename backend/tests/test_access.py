@@ -53,6 +53,10 @@ def test_demo_uses_public_snapshot_and_blocks_mutations(tmp_path):
         assert client.get(EVENTS).json()['total'] >= 50
         assert client.get(f'{EVENTS}/employee-only').status_code == 404
         assert client.get('/api/v1/radar/companies/5905062274/history').status_code == 200
+        companies = client.get('/api/v1/radar/companies')
+        assert companies.status_code == 200 and companies.json()['items']
+        portfolio = client.get('/api/v1/radar/companies/5905062274/products')
+        assert portfolio.status_code == 200 and portfolio.json()['products']
         assert client.get('/api/v1/radar/notifications').status_code == 403
         assert client.get('/api/v1/radar/ml/benchmark').status_code == 200
         assert client.get('/api/v1/radar/ml/trigger-benchmark').json()['target_count'] == 113

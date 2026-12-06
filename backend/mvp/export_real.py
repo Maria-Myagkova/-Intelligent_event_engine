@@ -81,8 +81,8 @@ def export(store, out):
         action = card['action']
         if card['lane'] != 'ready' or card['id'] not in market_inputs:
             continue
-        if action and action['kind'] == 'offer':
-            products = action['products']
+        if action and action['kind'] in {'offer', 'hypothesis', 'clarify'}:
+            products = action['products'] or [{}]
         elif card['event_type'] in {'grant_support', 'investment_plan', 'contract_signed', 'deployment', 'expansion', 'pilot_completed'}:
             products = [{}]
         else:

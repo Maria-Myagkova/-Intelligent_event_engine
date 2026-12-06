@@ -5,10 +5,10 @@ import { DateRangePicker } from './DateRangePicker'
 import type { DateRange, PeriodDays } from './DateRangePicker'
 import { sourceUrl } from './api'
 import {
-  actionFor, activityDate, dayAfter, dayKey, eventName, formatDay, formatStamp, laneLabels,
+  actionFor, actionHeading, actionKindLabels, activityDate, dayAfter, dayKey, eventName, formatDay, formatStamp, laneLabels,
   periodStart, radarLink, radarStream,
 } from './radarData'
-import type { EventCard, Stream } from './radarData'
+import type { EventCard, ManagerAction, Stream } from './radarData'
 import type { EventWork } from './eventWork'
 import { triggerCatalog } from './triggerCatalog'
 
@@ -96,7 +96,13 @@ function useFeed(streams: Stream[]) {
   const refresh = useCallback(() => fetchPages(streams.map(() => 0), true), [fetchPages, streams])
   useEffect(() => {
     void refresh()
-    return () => request.current?.abort()
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 60_000)
+    return () => {
+      window.clearInterval(timer)
+      request.current?.abort()
+    }
   }, [refresh])
 
   return {
@@ -129,7 +135,7 @@ type FeedFilters = {
   days: PeriodDays
   range: DateRange | null
   importance: keyof typeof importanceOrder | ''
-  kind: 'offer' | 'risk' | 'none' | ''
+  kind: ManagerAction['kind'] | 'none' | ''
   status: 'new' | 'active' | ''
   sort: 'importance' | 'latest'
 }
@@ -160,7 +166,7 @@ export function Events({ work, today, onOpen }: {
   const presetStart = periodStart(days || 30, today)
   const since = range ? periodStart(1, range.from) : days ? presetStart : undefined
   const until = range || days ? dayAfter(range?.to ?? today) : undefined
-  const rankedOnly = importance === 'Высокая' || importance === 'Средняя' || kind === 'offer' || kind === 'risk'
+  const rankedOnly = importance === 'Высокая' || importance === 'Средняя' || (kind !== '' && kind !== 'none')
   const streams = useMemo(() => {
     const bounds = { since, until }
     if (rankedOnly) return [prioritizedStream(radarStream(bounds, true))]
@@ -223,7 +229,9 @@ export function Events({ work, today, onOpen }: {
             </FeedSelect>
             <FeedSelect label="Рекомендация" value={kind} onChange={value => setFilters({ ...filters, kind: value as FeedFilters['kind'] })}>
               <option value="">Все события</option><option value="offer">Предложения</option>
-              <option value="risk">Риски</option><option value="none">Без действия</option>
+              <option value="hypothesis">Продуктовые гипотезы</option>
+              <option value="risk">Риски</option><option value="clarify">Уточнения</option>
+              <option value="none">Без действия</option>
             </FeedSelect>
             <FeedSelect label="Статус работы" value={status} onChange={value => setFilters({ ...filters, status: value as FeedFilters['status'] })}>
               <option value="">Любой</option><option value="new">Новые</option><option value="active">В работе</option>
@@ -253,9 +261,9 @@ export function Events({ work, today, onOpen }: {
           </span>
           <span className="rm-stack rm-event-action">
             {action ? <>
-              <strong>{action.kind === 'risk' ? 'Проверить риск компании' : action.rule.product}</strong>
+              <strong>{actionHeading(action)}</strong>
               <span className="rm-pills">
-                <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
+                <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{actionKindLabels[action.kind]}</Badge>
               </span>
             </> : <span className="rm-meta">{laneLabels[event.lane]}</span>}
             {work.get(event.id)?.status === 'active' && <Badge tone="ok">В работе</Badge>}

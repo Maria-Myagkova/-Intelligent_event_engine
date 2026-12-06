@@ -64,6 +64,12 @@ class SyntheticFeed:
             identity={'status': 'synthetic', 'company': {'name': company_id}, 'evidence': []},
             display_facts=[{'label': name, 'value': value} for name, value in evidence.items()],
         )
+        if confirmed and trigger.id == 'T052' and not (result['action'] or {}).get('products'):
+            from .product_signals import CONTRACT, product_options
+            reason = 'Подтверждённое наблюдение о контракте в модельном архиве.'
+            result['action'] = action(trigger.id, trigger.name, reason,
+                                      'Проверить график оплаты и расходы до приёмки.',
+                                      product_options((CONTRACT,), reason))
         if confirmed and trigger.route in ('risk', 'opportunity') and not result['action']:
             risk = trigger.route == 'risk'
             label = 'Проверить риск компании' if risk else 'Проверить потребность в финансировании'

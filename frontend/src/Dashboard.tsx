@@ -22,7 +22,10 @@ const catalogById = new Map(triggerCatalog.map(rule => [rule.id, rule]))
 const groupById = new Map(triggerCatalog.map(rule => [
   rule.id, triggerCatalog.find(item => item.category === rule.category)?.id,
 ]))
-const triggerId = (event: EventCard) => event.trigger_id || actionFor(event)?.rule.id
+const triggerId = (event: EventCard) => {
+  const fallback = actionFor(event)?.rule.id
+  return event.trigger_id || (fallback?.startsWith('T') ? fallback : undefined)
+}
 const number = new Intl.NumberFormat('ru-RU')
 const shortDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Moscow' })
 
@@ -195,7 +198,7 @@ export function Dashboard({ today, work }: { today: string; work: ReadonlyMap<st
   const events = data.events.filter(event => !snapshotTypes.has(event.event_type))
   const metrics = [
     { label: 'События', value: events.length, caption: 'Без отчётных срезов' },
-    { label: 'С рекомендацией', value: events.filter(event => actionFor(event)).length, caption: 'Продукты и риски' },
+    { label: 'С рекомендацией', value: events.filter(event => actionFor(event)).length, caption: 'Продукты, риски и уточнения' },
     { label: 'В работе', value: events.filter(event => work.get(event.id)?.status === 'active').length, caption: 'По статусам в браузере' },
     { label: 'Завершено', value: events.filter(event => work.get(event.id)?.status === 'completed').length, caption: 'По итогам в браузере' },
   ]
