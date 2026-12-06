@@ -167,7 +167,9 @@ function useDashboardEvents(since?: string, until?: string, retry = 0) {
       try {
         while (offset !== null && !signal.aborted) {
           const page = await stream(offset, signal)
-          for (const event of page.items) events.set(event.id, event)
+          for (const event of page.items) {
+            if (!event.demo_case) events.set(event.id, event)
+          }
           offset = page.next
         }
       } catch {

@@ -53,7 +53,7 @@ def debt_panel(observations, releases):
 
 def export(store, out):
     out.mkdir(parents=True, exist_ok=True)
-    all_observations = store.observations()
+    all_observations = [row for row in store.observations() if not row[0].demo_case]
     companies = store.companies()
     observations = []
     for event, observed, changed in all_observations:

@@ -89,6 +89,7 @@ class ProductRecommender:
         data = json.loads(FIXTURE.read_text(encoding="utf-8"))
         self.products = tuple(Product(**row) for row in data["products"])
         self.by_id = {product.id: product for product in self.products}
+        self.by_id.update({row["id"]: Product(**row) for row in data["case_products"]})
         self.product_count = len(self.products)
         descriptions = [product.description for product in self.products] + data["no_offer_descriptions"]
         positive = data["open_need_examples"]

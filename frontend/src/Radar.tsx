@@ -35,6 +35,11 @@ function EntryLink({ id, onOpen, urgent, section = 'events', children }: {
 }
 
 const byLatest = (first: EventCard, second: EventCard) => Date.parse(activityDate(second)) - Date.parse(activityDate(first))
+function byProductPriority(event: EventCard, action: ManagerAction | null) {
+  if (action?.products.length) return event.opportunity_order ?? (event.demo_case ? 5 : 4)
+  return action?.kind === 'risk' ? 7 : 6
+}
+
 function prioritizedStream(stream: Stream): Stream {
   return async (start, signal) => {
     const items: EventCard[] = []
@@ -193,8 +198,12 @@ export function Events({ work, today, onOpen }: {
     return workStatus !== 'completed' && matchesQuery && (!status || status === workStatus)
       && (!importance || item.importance === importance)
       && (!kind || (action?.kind ?? 'none') === kind)
-  }).sort((a, b) => (sort === 'importance' ? importanceOrder[a.importance] - importanceOrder[b.importance] : 0)
-    || byLatest(a.event, b.event))
+  }).sort((a, b) => {
+    if (sort === 'latest') return byLatest(a.event, b.event)
+    return byProductPriority(a.event, a.action) - byProductPriority(b.event, b.action)
+      || importanceOrder[a.importance] - importanceOrder[b.importance]
+      || byLatest(a.event, b.event)
+  })
   const canLoadMatches = feed.hasMore
   const filtered = Boolean(term || importance || kind || status)
   const customized = filtered || range !== null || days !== defaultDays || sort !== defaultFilters.sort
@@ -237,7 +246,7 @@ export function Events({ work, today, onOpen }: {
               <option value="">Любой</option><option value="new">Новые</option><option value="active">В работе</option>
             </FeedSelect>
             <FeedSelect label="Сортировка" value={sort} onChange={value => setFilters({ ...filters, sort: value as FeedFilters['sort'] })}>
-              <option value="importance">По важности</option><option value="latest">По свежести</option>
+              <option value="importance">Сначала продукты</option><option value="latest">По свежести</option>
             </FeedSelect>
           </div>
           <div className="rm-feed-toolbar">
@@ -264,6 +273,7 @@ export function Events({ work, today, onOpen }: {
               <strong>{actionHeading(action)}</strong>
               <span className="rm-pills">
                 <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{actionKindLabels[action.kind]}</Badge>
+                {event.demo_case && <Badge tone="neutral">Учебный сценарий</Badge>}
               </span>
             </> : <span className="rm-meta">{laneLabels[event.lane]}</span>}
             {work.get(event.id)?.status === 'active' && <Badge tone="ok">В работе</Badge>}

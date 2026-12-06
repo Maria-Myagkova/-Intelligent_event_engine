@@ -3,6 +3,7 @@ import re
 
 from backend.app.domain.models import Event, MSK, source_links
 from backend.app.ml.product_recommender import compact, event_fields, suggest_product
+from backend.app.services.opportunity_cases import opportunity_case
 from backend.app.services.product_signals import (
     COFINANCING, CONTRACT, DEVELOPMENT, EQUIPMENT, GUARANTEE, LEASING, VED, WORKING,
     product_options,
@@ -129,7 +130,18 @@ def recommend(event: Event, today: date | None = None, *, allow_products=True):
         age = ((today or datetime.now(MSK).date()) - date.fromisoformat(event.published[:10])).days
     except ValueError:
         return None
-    if not 0 <= age <= 120:
+    if age < 0:
+        return None
+
+    case = opportunity_case(event) if allow_products else None
+    if case and (event.demo_case or age <= 180):
+        reason = case.get("reason", case.get("assumption"))
+        products = product_options(case["products"], reason)
+        return action(
+            TRIGGER_BY_KIND.get(event.kind, "product-case"), event.title, reason, products[0]["check"],
+            products, kind="hypothesis",
+        )
+    if event.demo_case or age > 120:
         return None
 
     risk = risk_action(event, age)

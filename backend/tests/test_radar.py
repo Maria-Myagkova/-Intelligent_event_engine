@@ -29,7 +29,10 @@ def test_real_evidence_and_ranking(tmp_path):
             assert plan["action"]["kind"] == "hypothesis"
             assert [item["id"] for item in plan["action"]["products"]] == ["development", "equipment"]
             assert "бюджет" in plan["action"]["products"][0]["condition"]
-        assert any(event['event_type'] == 'expansion' and event['inn'] == '5905062274' and not event['action'] for event in events)
+        commissioned = next(event for event in events if event["id"] == "news:1df727391f850ec00eee938c")
+        if (datetime.now(MSK).date() - datetime.fromisoformat(commissioned["source"]["published_at"]).date()).days in range(181):
+            assert commissioned["action"]["kind"] == "hypothesis"
+            assert [item["id"] for item in commissioned["action"]["products"]] == ["salary", "business_card"]
         assert cases["product_registry"]["lane"] == "review"
         assert cases["contract_signed"]["action"] is None
         debt = next(event for event in events

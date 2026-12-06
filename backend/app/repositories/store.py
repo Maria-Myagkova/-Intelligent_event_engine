@@ -8,6 +8,7 @@ import re
 import sqlite3
 
 from backend.app.domain.models import Company, Event, MSK, now, signature, source_evidence, source_links
+from backend.app.services.opportunity_cases import opportunity_case
 from backend.app.services.recommendations import TRIGGER_BY_KIND, recommend, refine_with_history
 
 SNAPSHOT_SERIES = {
@@ -69,6 +70,7 @@ def card(event, observed, current, *, today=None, history=(), allow_products=Tru
         event = replace(event, company=current[event.company.inn])
     company = event.company
     action = refine_with_history(event, recommend(event, today=today, allow_products=allow_products), history)
+    case = opportunity_case(event) if action else None
     ready = bool(company and company.active and event.stage != "review")
     lane = "market" if event.scope == "market" else "ready" if ready else "review"
     reasons = list(event.notes)
@@ -93,6 +95,8 @@ def card(event, observed, current, *, today=None, history=(), allow_products=Tru
         "subject": company.name if company else event.title, "inn": company.inn if company else None,
         "description": event.description, "modality": event.stage, "period": event.occurred,
         "observed_at": observed, "action": action, "initial_sample": event.baseline,
+        "demo_case": event.demo_case,
+        "opportunity_order": case.get("feed_order", 3) if case and not event.demo_case else None,
         "trigger_id": TRIGGER_BY_KIND.get(event.kind),
         "source": {"name": event.source, **source_links(event.url), "published_at": event.published,
                    "published_at_precision": "day",
@@ -204,6 +208,7 @@ class Store:
     def _company_history(self, db, inn):
         minimum = (datetime.now(MSK).date() - timedelta(days=365)).isoformat()
         rows = db.execute("""SELECT body FROM events WHERE json_extract(body, '$.company.inn') = ?
+                             AND COALESCE(json_extract(body, '$.demo_case'), 0) = 0
                              AND published >= ? ORDER BY published DESC, id""", (inn, minimum))
         return [decode_event(row['body']) for row in rows]
 
@@ -227,7 +232,7 @@ class Store:
             check = db.execute('SELECT * FROM company_checks WHERE inn=?', (inn,)).fetchone()
         history = [item for item in history if item.key != event.key]
         result = card(event, row['observed'], self.companies(), history=history)
-        result['company_history'] = timeline(history, current=event)
+        result['company_history'] = timeline(history, current=None if event.demo_case else event)
         result['company_check'] = ({'status': check['status'], 'checked_at': check['checked_at'],
                                    'report': json.loads(check['report'] or '{}')} if check else {'status': 'idle'})
         return result

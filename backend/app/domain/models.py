@@ -83,3 +83,4 @@ class Event:
     scope: str = "company"
     episode: str | None = None
     baseline: bool = False
+    demo_case: bool = False

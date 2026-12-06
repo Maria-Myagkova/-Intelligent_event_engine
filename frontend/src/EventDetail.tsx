@@ -118,7 +118,8 @@ function Sources({ event, action, refresh }: { event: EventCard; action: Manager
   const extraProofs = event.evidence?.filter(proof => proof.locator || proof.quote.trim() !== event.description.trim()) ?? []
   const extraRelease = source.release_url && !extraProofs.some(proof => proof.release_url === source.release_url)
     ? source.release_url : undefined
-  const sourceLabel = source.release_url ? 'Открыть набор данных на сайте ФНС'
+  const sourceLabel = event.demo_case ? 'Открыть источник рыночного контекста'
+    : source.release_url ? 'Открыть набор данных на сайте ФНС'
     : source.record_url ? 'Открыть реестр на сайте ФНС'
     : source.name.includes('ЕИС') ? 'Открыть запись в ЕИС' : 'Открыть публикацию'
   const company = event.identity.company
@@ -129,7 +130,7 @@ function Sources({ event, action, refresh }: { event: EventCard; action: Manager
     <h3>{event.source.name}</h3>
     <p className="rm-meta">
       {event.source.published_at
-        ? `Публикация ${event.source.published_at_precision === 'day' ? formatDay(event.source.published_at) : formatStamp(event.source.published_at)}`
+        ? `${event.demo_case ? 'Сценарий от' : 'Публикация'} ${event.source.published_at_precision === 'day' ? formatDay(event.source.published_at) : formatStamp(event.source.published_at)}`
         : `Получено ${formatStamp(event.observed_at)}`}
       {event.source.source_as_of && ` · Данные на ${formatDay(event.source.source_as_of)}`}
       {event.period && event.period !== event.source.source_as_of && ` · Период события ${formatDay(event.period)}`}
@@ -422,7 +423,7 @@ function EventDetailBody({ id, work, onWorkChange, showMl }: {
         <Badge tone={active || completed ? 'ok' : 'neutral'}>{completed ? 'Завершено' : active ? 'В работе' : 'Новое'}</Badge>
       </div>
       <h2 id="case-title">{title}</h2>
-      <p>{holder}{event.modality === 'plan' ? ' · План' : event.modality === 'hypothesis' ? ' · Предположение' : ''}</p>
+      <p>{holder}{event.demo_case ? ' · Учебный сценарий' : event.modality === 'plan' ? ' · План' : event.modality === 'hypothesis' ? ' · Предположение' : ''}</p>
     </header>
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
     <section className="rm-panel rm-case-action" aria-labelledby="action-title">
