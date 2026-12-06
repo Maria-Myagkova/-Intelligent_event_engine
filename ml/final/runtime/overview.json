@@ -1,0 +1,21 @@
+{
+  "fns": {
+    "historical_from": "2026-10-25",
+    "historical_to": "2026-11-25",
+    "checks": 166,
+    "baseline_hits": 22,
+    "model_hits": 65,
+    "positives": 143,
+    "as_of": "2026-11-25",
+    "target_release": "2026-12-25",
+    "source_url": "https://www.nalog.gov.ru/rn77/opendata/7707329152-debtam/"
+  },
+  "publications": {
+    "count": 173,
+    "rare_count": 49,
+    "unconfirmed": 61,
+    "before": 3,
+    "after": 1,
+    "manual_review": 52
+  }
+}

@@ -606,3 +606,7 @@
 #radar-manager .rm-history-footer a {max-width:100%;padding-block:0;font-size:var(--caption-size);color:var(--violet-deep)}
 #radar-manager .rm-history-content details > summary {cursor:pointer;color:var(--violet-deep);font-size:var(--caption-size);font-weight:var(--weight-label)}
 #radar-manager .rm-history-content details .rm-company-history-items {margin-top:8px}
+
+#radar-manager .rm-ml-publication { padding: clamp(16px, 2.2vw, 24px); }
+#radar-manager .rm-ml-publication h2 { margin: 0 0 12px; }
+#radar-manager .rm-ml-publication p { margin: 6px 0 0; }

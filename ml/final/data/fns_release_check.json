@@ -1,0 +1,71 @@
+{
+  "check_date_msk": "2026-12-06",
+  "source_catalog": "https://www.nalog.gov.ru/rn77/opendata/7707329152-debtam/",
+  "latest_usable_publication": "2026-11-25",
+  "next_requested_publication": "2026-12-25",
+  "verified_transitions": 1,
+  "november_features": {
+    "archive": "debt-data-20261125-structure-20181201.zip",
+    "xml_count": 1049,
+    "documents": 944207,
+    "positive_tax_matches": 9315,
+    "duplicates": 0,
+    "dates": [
+      [
+        "01.11.2026",
+        "25.11.2026"
+      ]
+    ]
+  },
+  "tested_archive_urls": [
+    {
+      "publication": "2026-05-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20260525-structure-20181201.zip",
+      "http_status": 404,
+      "zip_confirmed": false
+    },
+    {
+      "publication": "2026-06-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20260625-structure-20181201.zip",
+      "http_status": 404,
+      "zip_confirmed": false
+    },
+    {
+      "publication": "2026-07-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20260725-structure-20181201.zip",
+      "http_status": 404,
+      "zip_confirmed": false
+    },
+    {
+      "publication": "2026-08-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20260825-structure-20181201.zip",
+      "http_status": 404,
+      "zip_confirmed": false
+    },
+    {
+      "publication": "2026-09-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20260925-structure-20181201.zip",
+      "http_status": 404,
+      "zip_confirmed": false
+    },
+    {
+      "publication": "2026-10-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20261025-structure-20181201.zip",
+      "http_status": 206,
+      "zip_confirmed": true
+    },
+    {
+      "publication": "2026-11-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20261125-structure-20181201.zip",
+      "http_status": 206,
+      "zip_confirmed": true
+    },
+    {
+      "publication": "2026-12-25",
+      "url": "https://file.nalog.ru/opendata/7707329152-debtam/data-20261225-structure-20181201.zip",
+      "http_status": 404,
+      "zip_confirmed": false
+    }
+  ],
+  "feature_registry_vintage": "2026-10-10"
+}

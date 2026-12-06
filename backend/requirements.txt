@@ -4,4 +4,6 @@ httpx==0.28.1
 defusedxml==0.7.1
 lxml==6.2.1
 scikit-learn==1.6.1
+catboost==1.2.8
+pandas==2.2.3
 pytest==8.3.5

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, sourceUrl } from './api'
 import { Badge } from './Radar'
+import { PublicationMl } from './MlResults'
 import { actionFor, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
@@ -437,6 +438,7 @@ function EventDetailBody({ id, work, onWorkChange }: {
         <ShareDialog event={event} action={action} />
       </div>
     </section>
+    <PublicationMl event={event} />
     <Sources event={event} action={action} refresh={() => setAttempt(value => value + 1)} />
   </section>
 }

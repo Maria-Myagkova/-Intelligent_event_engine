@@ -1,0 +1,283 @@
+{
+  "as_of_msk": "2026-12-06",
+  "lookback_days": 90,
+  "catalog_size": 113,
+  "pilot_companies": 60,
+  "pilot_with_mapped_observation": 12,
+  "cards_in_seeded_feed": 380,
+  "event_types_in_seeded_feed": 16,
+  "mapped_triggers": [
+    "T001",
+    "T002",
+    "T052",
+    "T096"
+  ],
+  "observed_trigger_types": [
+    "T001",
+    "T002"
+  ],
+  "matching_events_by_trigger": {
+    "T001": 4,
+    "T002": 8
+  },
+  "relationships": [
+    {
+      "rule": "validation_to_orders",
+      "route": "opportunity",
+      "first": [
+        "T113",
+        "T066"
+      ],
+      "second": [
+        "T051",
+        "T052",
+        "T055",
+        "T107"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "validation_to_rollout",
+      "route": "opportunity",
+      "first": [
+        "T113",
+        "T066"
+      ],
+      "second": [
+        "T102",
+        "T103",
+        "T104",
+        "T109"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "validation_to_capacity",
+      "route": "opportunity",
+      "first": [
+        "T113",
+        "T066"
+      ],
+      "second": [
+        "T067",
+        "T068",
+        "T111"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "support_to_capacity",
+      "route": "opportunity",
+      "first": [
+        "T096",
+        "T105"
+      ],
+      "second": [
+        "T067",
+        "T068",
+        "T111"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "orders_to_execution",
+      "route": "opportunity",
+      "first": [
+        "T051",
+        "T052",
+        "T055"
+      ],
+      "second": [
+        "T102",
+        "T103",
+        "T104",
+        "T109"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "orders_to_hiring",
+      "route": "opportunity",
+      "first": [
+        "T051",
+        "T052",
+        "T055"
+      ],
+      "second": [
+        "T081",
+        "T082",
+        "T084",
+        "T086"
+      ],
+      "max_days": 90,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "orders_to_trade",
+      "route": "opportunity",
+      "first": [
+        "T051",
+        "T052",
+        "T055"
+      ],
+      "second": [
+        "T091",
+        "T092",
+        "T093"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.0
+    },
+    {
+      "rule": "tax_to_court",
+      "route": "risk",
+      "first": [
+        "T001",
+        "T002",
+        "T003",
+        "T005"
+      ],
+      "second": [
+        "T011",
+        "T012",
+        "T015",
+        "T016"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.9990324790182589
+    },
+    {
+      "rule": "court_to_enforcement",
+      "route": "risk",
+      "first": [
+        "T011",
+        "T015",
+        "T016"
+      ],
+      "second": [
+        "T021",
+        "T022",
+        "T023",
+        "T028"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 1.2142571272436062
+    },
+    {
+      "rule": "enforcement_to_insolvency",
+      "route": "risk",
+      "first": [
+        "T021",
+        "T022",
+        "T023",
+        "T028"
+      ],
+      "second": [
+        "T024",
+        "T025",
+        "T026",
+        "T027"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.6761155636197004
+    },
+    {
+      "rule": "finance_to_tax",
+      "route": "risk",
+      "first": [
+        "T031",
+        "T032",
+        "T033",
+        "T034",
+        "T035",
+        "T036"
+      ],
+      "second": [
+        "T001",
+        "T002",
+        "T003",
+        "T004"
+      ],
+      "max_days": 120,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.5892648239889998
+    },
+    {
+      "rule": "supply_to_stoppage",
+      "route": "risk",
+      "first": [
+        "T080",
+        "T099"
+      ],
+      "second": [
+        "T076",
+        "T077",
+        "T079"
+      ],
+      "max_days": 90,
+      "cooccurring_companies": 0,
+      "verified_pairs": 0,
+      "scenario_coefficient": 0.8325525640299688
+    }
+  ],
+  "control_tests": {
+    "same_project_in_order": true,
+    "duplicate_origin": false,
+    "different_project": false,
+    "reverse_order": false,
+    "quality_below_minimum": false,
+    "outside_lag": false
+  },
+  "mapped_status_breakdown": [
+    {
+      "trigger": "T001",
+      "scope": "in_pilot",
+      "lane": "ready",
+      "cards": 4
+    },
+    {
+      "trigger": "T002",
+      "scope": "in_pilot",
+      "lane": "ready",
+      "cards": 8
+    },
+    {
+      "trigger": "T052",
+      "scope": "in_pilot",
+      "lane": "review",
+      "cards": 1
+    },
+    {
+      "trigger": "T096",
+      "scope": "in_pilot",
+      "lane": "ready",
+      "cards": 29
+    }
+  ]
+}

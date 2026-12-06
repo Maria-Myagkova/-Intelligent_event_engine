@@ -9,6 +9,8 @@ data/
 !ml/compact-signals/data/
 ml/compact-signals/data/*
 !ml/compact-signals/data/trigger_catalog.csv
+!ml/final/data/
+/ml/final/private/
 *.log
 *.tsbuildinfo
 .DS_Store

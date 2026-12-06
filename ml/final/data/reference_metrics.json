@@ -1,0 +1,74 @@
+{
+  "t001_catboost": {
+    "target": "T001",
+    "model": "CatBoost",
+    "n": 4126,
+    "positives": 550,
+    "ap": 0.1979053731878685,
+    "queue10": 413,
+    "hits10": 102
+  },
+  "t002_any_catboost": {
+    "target": "T002 любой рост",
+    "model": "CatBoost",
+    "n": 1315,
+    "positives": 940,
+    "ap": 0.8691621822896636,
+    "queue10": 132,
+    "hits10": 123
+  },
+  "t002_material_catboost": {
+    "target": "T002 существенный рост",
+    "model": "CatBoost",
+    "n": 1315,
+    "positives": 143,
+    "ap": 0.4828838606678449,
+    "queue10": 132,
+    "hits10": 71
+  },
+  "finance_histgb": {
+    "target": "финансирование",
+    "model": "HistGradientBoosting",
+    "n": 700,
+    "positives": 117,
+    "ap": 0.3680521361239616,
+    "queue10": 70,
+    "hits10": 33
+  },
+  "finance_xgboost": {
+    "target": "финансирование",
+    "model": "XGBoost",
+    "n": 700,
+    "positives": 117,
+    "ap": 0.38212305528048,
+    "queue10": 70,
+    "hits10": 31
+  },
+  "risk_histgb": {
+    "target": "просрочка",
+    "model": "HistGradientBoosting",
+    "n": 396,
+    "positives": 30,
+    "ap": 0.2087886078384457,
+    "queue10": 41,
+    "hits10": 11
+  },
+  "risk_catboost": {
+    "target": "просрочка",
+    "model": "CatBoost",
+    "n": 396,
+    "positives": 30,
+    "ap": 0.2121525191861643,
+    "queue10": 41,
+    "hits10": 9
+  },
+  "text": {
+    "model": "TF-IDF символы и слова + LinearSVC",
+    "macro_f1": 0.5809705753184015,
+    "accuracy": 0.6372549019607839
+  },
+  "catalog": {
+    "macro_f1": 0.1844405594405594,
+    "cards": 380
+  }
+}
