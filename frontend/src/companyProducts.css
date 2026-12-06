@@ -4,6 +4,12 @@
 }
 #radar-manager .rm-nav-icon[data-icon="products"]::before { content: none; }
 
+#radar-manager .rp-modes { margin-bottom: 16px; }
+#radar-manager .rp-modes [aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--white); }
+#radar-manager .rp-demo-note { padding: 14px 18px; border-radius: 16px; background: var(--white); border: 1px solid var(--line); margin: 0 0 18px; }
+#radar-manager .rp-pagination { padding-top: 12px; border-top: 1px solid var(--line); }
+#radar-manager .rp-pagination .rm-inline { margin-top: 8px; }
+
 #radar-manager .rp-layout { display: grid; grid-template-columns: minmax(210px, 285px) minmax(0, 1fr); gap: 18px; align-items: start; }
 #radar-manager .rp-directory, #radar-manager .rp-section { padding: clamp(14px, 2.2vw, 22px); }
 #radar-manager .rp-directory ul { list-style: none; padding: 0; margin: 14px -6px 0; max-height: 65vh; overflow-y: auto; }
@@ -20,11 +26,15 @@
 #radar-manager .rp-product .rm-inline { margin-top: 8px; }
 #radar-manager .rp-product-line { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 8px; }
 #radar-manager .rp-risk { border-left: 4px solid var(--orange); }
+#radar-manager .rp-forecast { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+#radar-manager .rp-forecast > span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 840px) {
   #radar-manager .rp-layout { grid-template-columns: 1fr; }
   #radar-manager .rp-directory ul { max-height: 175px; }
 }
 @media (max-width: 520px) {
+  #radar-manager .rp-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #radar-manager .rp-modes button { padding-inline: 8px; font-size: 14px; }
   #radar-manager .rp-product-line { grid-template-columns: 1fr; gap: 1px; }
 }

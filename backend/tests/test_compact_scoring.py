@@ -110,3 +110,40 @@ def test_compact_replay_matches_archived_score(configured_scoring, tmp_path):
         assert len(result["triggers"]) == 113
         assert {t["forecast_model"] for t in result["triggers"]} == {"shared_lightgbm"}
         assert {route: row["score_1_100"] for route, row in result["priority"].items()} == item["archived_scores"]
+        response = client.get(f'{base}/{item["company_id"]}/products')
+        assert response.status_code == 200
+        portfolio = response.json()
+        assert portfolio["provenance"] == "synthetic_dataset"
+        assert portfolio["as_of"] == result["as_of"]
+        assert "simulated_outcomes" not in portfolio
+        products = portfolio["products"]
+        assert len(products) <= 3 and len(products) == len({row["id"] for row in products})
+        assert all(row["model_score"] >= row["threshold"] for row in portfolio["forecasts"])
+
+
+def test_demo_products_use_existing_model_without_changing_real_feed(configured_scoring, tmp_path):
+    bundle, _ = configured_scoring
+    model = bundle / 'models' / 'compact.joblib'
+    checksum = sha256(model.read_bytes()).digest()
+    base = '/api/v1/radar/priority/synthetic'
+    with TestClient(create_app(tmp_path / 'public', live=False, seed=False)) as client:
+        assert client.get(f'{base}/SYN-PSB-023045/products').status_code == 401
+        assert client.post('/api/v1/access/demo').status_code == 200
+        before = client.get('/api/v1/radar/events').json()
+        real = client.get('/api/v1/radar/companies/5905062274/products').json()
+        page = client.get(base, params={'cohort': 'test', 'limit': 25}).json()
+        next_page = client.get(base, params={'cohort': 'test', 'limit': 25, 'offset': 25}).json()
+        assert page['total'] == 4800 and len(page['items']) == 25
+        assert not ({c['company_id'] for c in page['items']} & {c['company_id'] for c in next_page['items']})
+        portfolio = client.get(f'{base}/SYN-PSB-023045/products').json()
+        assert portfolio['provenance'] == 'synthetic_dataset'
+        assert {p['id'] for p in portfolio['products']} == {'factoring', 'contract', 'working'}
+        assert all(p['basis'] == 'forecast' for p in portfolio['products'])
+        assert all(p['url'].startswith('https://www.psbank.ru/') for p in portfolio['products'])
+        assert {f['trigger_id'] for f in portfolio['forecasts']} == {'T053', 'T103'}
+        assert client.get(f'{base}/SYN-PSB-999999/products').status_code == 404
+        assert client.get(f'{base}/SYN-PSB-023045').status_code == 403
+        assert client.post(f'{base}/SYN-PSB-023045/products').status_code == 403
+        assert client.get('/api/v1/radar/events').json() == before
+        assert client.get('/api/v1/radar/companies/5905062274/products').json() == real
+    assert sha256(model.read_bytes()).digest() == checksum

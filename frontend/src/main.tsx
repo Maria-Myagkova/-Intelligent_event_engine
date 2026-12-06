@@ -26,7 +26,8 @@ function readRoute(hash = window.location.hash): Route {
   const section = path === 'catalog' || path === 'history' || path === 'dashboard' || path === 'products' ? path : 'events'
   try {
     const id = (path === 'signals' || path === section) && encodedId ? decodeURIComponent(encodedId) : undefined
-    return { section, id: id && !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id) ? id : undefined }
+    const trainingCompany = section === 'products' && /^SYN-PSB-\d{6}$/.test(id ?? '')
+    return { section, id: id && (trainingCompany || !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id)) ? id : undefined }
   } catch {
     return { section }
   }
