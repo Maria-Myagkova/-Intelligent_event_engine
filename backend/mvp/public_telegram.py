@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+import json
 import os
 import re
 from textwrap import shorten
@@ -10,12 +11,46 @@ from urllib.parse import parse_qs, urlsplit
 from lxml import html
 
 from .domain import Event, MSK
-from .sources import clean
+from .sources import MATERIALS, clean
 
 CHANNEL = re.compile(r"[a-z][a-z0-9_]{3,31}")
+NEWS_KIND = "telegram_news_review"
+PUBLIC_NEWS_METHOD = "Отбор по теме из публичной веб-ленты"
+ENTERTAINMENT_HEADLINE = re.compile(r"\b(?:спектакл\w*|танец|танцы|смешн\w*\s+видео)\b", re.I)
+BUSINESS_SIGNALS = re.compile(
+    r"\b(?:пилот\w*|испыт\w*|протестир\w*|внедр\w*|запуст\w*|запуска\w*|"
+    r"разработал\w*|создал\w*|выпустил\w*|представил\w*|представля\w*|установил\w*|серийн\w*|"
+    r"реализовал\w*\s+проект\w*|завершил\w*.{0,35}этап\w*\s+автоматизац\w*|"
+    r"опубликовал\w*\s+(?:пакет|результат)\w*|"
+    r"закуп\w*|тендер\w*|грант\w*|контракт\w*|соглашени\w*|"
+    r"финансировани\w*|инвестиц\w*|субсиди\w*|сертифиц\w*|"
+    r"поставил\w*|отгруз\w*|приобр[её]л\w*|огранич\w*\s+экспорт|"
+    r"нов\w*\s+производственн\w*\s+площад\w*|"
+    r"стендов\w*\s+проверк\w*|смогут\s+тушить)\b",
+    re.I,
+)
 TOPICS = {
-    "Робототехника и автоматизация": re.compile(r"робот|роботехническ|автоматизац|кобот", re.I),
-    "Ассистивные технологии": re.compile(r"бионич|протез|экзоскелет|нейроинтерфейс", re.I),
+    "Ассистивные технологии": re.compile(
+        r"\b(?:бионич|протез|экзоскелет|нейроинтерфейс)|\bbrain[- ]computer interface", re.I,
+    ),
+    "Машинное зрение": re.compile(
+        r"\b(?:(?:машинн|техническ|компьютерн)\w*\s+зрени|(?:machine|computer) vision\b)", re.I,
+    ),
+    "Мобильные роботы и беспилотные системы": re.compile(
+        r"\b(?:AMR|AGV|БПЛА|агродрон\w*)\b|\bбеспилотн\w*\s+"
+        r"(?:авиационн|аппарат|систем|транспорт|доставк|платформ)|"
+        r"\b(?:автономн\w*|мобильн\w*|складск\w*)\s+робот", re.I,
+    ),
+    "Промышленная автоматизация": re.compile(
+        r"\b(?:АСУ[\s-]*ТП|ПЛК|SCADA|PLC)\b|\b(?:промавтоматизац|"
+        r"программируем\w*\s+логическ\w*\s+контроллер|"
+        r"(?:промышленн\w*|складск\w*)\s+автоматизац|автоматизац\w*\s+производств)", re.I,
+    ),
+    "Робототехника и автоматизация": re.compile(
+        r"робот|\b(?:автоматизац|кобот|мехатроник|гуманоид|паллетизатор|"
+        r"промышленн\w*\s+манипулятор|воплощ[её]нн\w*\s+ИИ)|"
+        r"\b(?:ROS(?:[\s-]*[12])?|physical AI|cobots?)\b", re.I,
+    ),
 }
 MAX_PAGES = 4
 
@@ -36,12 +71,20 @@ class PublicPage:
 
 def configured_channels():
     configured = os.getenv("MVP_TELEGRAM_PUBLIC_CHANNELS", "")
-    values = (item.strip().removeprefix("@").casefold() for item in configured.split(","))
-    return tuple(dict.fromkeys(channel for channel in values if channel))
+    values = [item.strip().removeprefix("@").casefold() for item in configured.split(",")]
+    channels = [item for item in values if item and item != "all"]
+    if "all" in values:
+        catalog = json.loads((MATERIALS / "telegram_channels.json").read_text(encoding="utf-8"))
+        channels = catalog + channels
+    return tuple(dict.fromkeys(channels))
 
 
 def source_name(channel):
     return f"Telegram · @{channel}"
+
+
+def has_business_signal(title):
+    return bool(BUSINESS_SIGNALS.search(title) and not ENTERTAINMENT_HEADLINE.search(title))
 
 
 def by_class(node, element, name):
@@ -92,17 +135,17 @@ def make_event(channel, title, post, *, baseline=False):
     if len(normalized) < 70:
         return None
     headline = shorten(clean(post.text.splitlines()[0]), width=min(110, len(normalized) - 12), placeholder="…")
-    if not headline or headline == "…":
-        headline = f"Публикация канала «{title}»"
+    if not has_business_signal(headline):
+        return None
     at = post.published.astimezone(MSK)
     return Event(
         key=f"telegram:public-{channel}:{post.number}",
-        kind="telegram_news_review", title=headline,
+        kind=NEWS_KIND, title=headline,
         description=f"Публикация канала «{title}» по теме «{topic}».",
         source=f"Telegram · {title}", url=f"https://t.me/{channel}/{post.number}",
         published=at.date().isoformat(), stage="review", scope="market", baseline=baseline,
         facts={"Тема": topic, "Точное время публикации по Москве": at.strftime("%d.%m.%Y %H:%M:%S")},
-        method="Отбор по теме из публичной веб-ленты",
+        method=PUBLIC_NEWS_METHOD,
     )
 
 

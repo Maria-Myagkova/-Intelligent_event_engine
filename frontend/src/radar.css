@@ -55,6 +55,7 @@
   #radar-manager .rm-nav-icon[data-icon="dashboard"]::before {background:linear-gradient(currentColor,currentColor) 3px 100% / 2px 4px no-repeat,linear-gradient(currentColor,currentColor) 6px 100% / 2px 7px no-repeat,linear-gradient(currentColor,currentColor) 9px 100% / 2px 10px no-repeat}
   #radar-manager .rm-nav-icon[data-icon="history"]::before {border-radius:50%;background:linear-gradient(currentColor,currentColor) 50% 30% / 1.5px 5px no-repeat,linear-gradient(currentColor,currentColor) 65% 58% / 4px 1.5px no-repeat}
   #radar-manager .rm-nav-icon[data-icon="catalog"]::before {background:linear-gradient(currentColor,currentColor) center / 1.5px 100% no-repeat,linear-gradient(currentColor,currentColor) center / 100% 1.5px no-repeat}
+  #radar-manager .rm-nav-icon[data-icon="news"]::before {background:linear-gradient(currentColor,currentColor) 3px 3px / 7px 3px no-repeat,linear-gradient(currentColor,currentColor) 3px 8px / 8px 1px no-repeat,linear-gradient(currentColor,currentColor) 3px 11px / 5px 1px no-repeat}
   #radar-manager :is(.rm-brand,.rm-sidebar nav a,.rm-event) {color:inherit;text-decoration:none}
   #radar-manager .rm-segment {display:grid;gap:4px;margin-top:auto;padding:12px;background:var(--lav);border-radius:var(--radius-control);font-size:14px;line-height:1.45}
   #radar-manager .rm-segment span {color:var(--muted);font-size:13px;font-weight:var(--weight-label)}
@@ -164,6 +165,14 @@
   #radar-manager .rm-text-button {min-height:44px;padding:4px 8px;border:0;border-radius:12px;background:transparent;color:var(--violet-deep);font-size:14px;font-weight:var(--weight-label)}
   #radar-manager .rm-text-button:hover {background:var(--lav)}
   #radar-manager .rm-event {align-items:center;width:100%;padding:16px clamp(14px,2vw,22px);border-bottom:1px solid var(--line);background:var(--white)}
+  #radar-manager .rm-news-controls {display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:clamp(14px,2vw,22px);border-bottom:1px solid var(--line)}
+  #radar-manager .rm-news-search {flex:1 1 200px;min-width:0}
+  #radar-manager .rm-news-search input {width:100%}
+  #radar-manager .rm-event.rm-news-entry {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+  #radar-manager .rm-news-entry .rm-pills:empty {display:none}
+  #radar-manager .rm-event.rm-news-entry .rm-arrow {grid-row:1;grid-column:2}
+  #radar-manager .rm-company-news ul {display:grid;gap:12px;margin:12px 0;padding-inline-start:20px}
+  #radar-manager .rm-title > a.rm-secondary {display:inline-flex;align-items:center}
   #radar-manager .rm-event[data-urgent="true"] {box-shadow:inset 3px 0 var(--orange)}
   #radar-manager .rm-event-name {font-size:var(--label-size);color:var(--ink)}
   #radar-manager .rm-history-entry {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:12px 20px}

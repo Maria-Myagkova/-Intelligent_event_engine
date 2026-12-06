@@ -1,10 +1,13 @@
+from datetime import datetime
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.mvp.domain import Company, Event, MSK
 from backend.mvp.ingestion import Collector
 from backend.mvp.main import create_app
-from backend.mvp.public_telegram import source_name, sync_channel
+from backend.mvp.public_telegram import NEWS_KIND, PUBLIC_NEWS_METHOD, source_name, sync_channel
 from backend.mvp.store import Store
 
 
@@ -89,3 +92,57 @@ def test_scheduled_collection_keeps_verified_card_and_adds_review(tmp_path, monk
         assert post["modality"] == "review"
         assert post["source"]["url"] == f"https://t.me/{channel}/7549"
         assert post["action"] is None
+
+
+def test_news_context_for_existing_publications(tmp_path):
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        store = client.app.state.store
+        company = Company("1234567890", "ООО «Мехатрон»", "Интегратор", ("Мехатрон",),
+                          "https://example.com", "https://example.com/registry", True)
+        store.update_company(company)
+        store.update_company(Company("1234567891", "ООО «Промцентр»", "Интегратор", ("Промцентр",),
+                                     "https://example.com/other", "https://example.com/registry", True))
+        for number, title in enumerate(("Мехатрон внедрил машинное зрение",
+                                        "Мехатрон и Промцентр выступили на выставке",
+                                        "Регулятор обновил правила роботизации")):
+            store.add(Event(f"telegram:test:{number}", NEWS_KIND, title, "Контекст публикации",
+                            "Telegram · Машинное зрение", f"https://t.me/robotics_news/{number}", "2026-12-05",
+                            stage="review", scope="market"), notify=False)
+        store.add(Event("registry:event", "contract_signed", "Подписан контракт", "Поставка оборудования",
+                        "Реестр", "https://example.com/event", datetime.now(MSK).date().isoformat(),
+                        company=company, facts={"Роль": "Поставщик"}), notify=False)
+
+        news = client.get("/api/v1/radar/news", params={"inn": company.inn, "query": "зрение"}).json()
+        assert news["total"] == 1
+        item = news["items"][0]
+        assert item["subject"] == company.name and item["lane"] == "review" and item["action"] is None
+        assert client.get(f"/api/v1/radar/events/{item['id']}").json()["inn"] == company.inn
+        portfolio = client.get(f"/api/v1/radar/companies/{item['inn']}/products").json()
+        assert [(product["id"], product["event_id"]) for product in portfolio["products"]] == [
+            ("contract", "registry:event"),
+        ]
+        assert client.get("/api/v1/radar/news", params={"scope": "market"}).json()["total"] == 2
+        events = client.get("/api/v1/radar/events", params={"exclude_news": True}).json()
+        assert [item["id"] for item in events["items"]] == ["registry:event"]
+
+
+def test_digest_groups_reposts_before_search_and_pagination(tmp_path):
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        store = client.app.state.store
+        rows = [
+            ("🚨 Завод запустил робота.", "Канал отрасли", "2026-12-05"),
+            ("«Завод запустил робота»", "Другой канал", "2026-12-04"),
+            ("Завод запустил робота", "Архив", "2026-10-04"),
+            ("Вечерний танец робота", "Развлечения", "2026-12-05"),
+        ]
+        for index, (title, name, day) in enumerate(rows):
+            store.add(Event(f"telegram:test:{index}", NEWS_KIND, title, "Контекст", name,
+                            f"https://t.me/robotics_news/{index}", day, stage="review",
+                            scope="market", method=PUBLIC_NEWS_METHOD), notify=False)
+        endpoint = "/api/v1/radar/news"
+        result = client.get(endpoint, params={"limit": 1}).json()
+        assert result["total"] == 2
+        assert [source["name"] for source in result["items"][0]["related_sources"]] == ["Другой канал"]
+        assert client.get(endpoint, params={"query": "другой канал"}).json()["total"] == 1
+        assert client.get(endpoint, params={"query": "танец"}).json()["total"] == 0
+        assert client.get("/api/v1/radar/events/telegram:test:1").status_code == 200

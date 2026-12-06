@@ -3,7 +3,10 @@ import type { FormEvent } from 'react'
 import { api, sourceUrl } from './api'
 import { Badge } from './Radar'
 import { PublicationMl } from './MlResults'
-import { actionFor, actionHeading, actionKindLabels, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
+import {
+  actionFor, actionHeading, actionKindLabels, activityDate, eventName, formatDay, formatStamp, isNews,
+  laneLabels, loadEvent, loadNews, newsLink, newsTopic, radarLink,
+} from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
 
@@ -57,9 +60,9 @@ function ShareDialog({ event, action }: {
   const summaryField = useRef<HTMLTextAreaElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
-  const link = new URL(radarLink('events', event.id), window.location.href).href
+  const link = new URL(isNews(event) ? newsLink(event.id) : radarLink('events', event.id), window.location.href).href
   const note = [
-    `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
+    (!isNews(event) || event.inn) && `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
     eventName(event),
     action && [`${actionKindLabels[action.kind]}. ${actionHeading(action)}`, action.products[0]?.condition, action.next, `${action.importance} важность. ${action.urgency}.`,
       event.trigger_id && `${event.trigger_id} — ${action.rule.name}`].filter(Boolean).join('\n'),
@@ -291,7 +294,7 @@ export function EventDetail({ onClose, ...detail }: Parameters<typeof EventDetai
     }}
     onClick={event => { if (event.target === event.currentTarget) close() }}>
     <header className="rm-drawer-head">
-      <h2 id="drawer-title">Карточка события</h2>
+      <h2 id="drawer-title">{detail.id.startsWith('telegram:') ? 'Публикация' : 'Карточка события'}</h2>
       <button type="button" className="rm-secondary rm-close" aria-label="Закрыть карточку" onClick={close}>×</button>
     </header>
     <div className="rm-drawer-body"><EventDetailBody {...detail} /></div>
@@ -356,6 +359,32 @@ function WorkOutcome({ work, onReopen }: { work: CompletedWork; onReopen: () => 
   </section>
 }
 
+function CompanyNews({ inn }: { inn: string }) {
+  const [items, setItems] = useState<EventCard[]>([])
+
+  useEffect(() => {
+    const request = new AbortController()
+    void loadNews({ inn }, 0, 3, request.signal).then(result => {
+      if (!request.signal.aborted) setItems(result.items)
+    }).catch(() => {
+      if (!request.signal.aborted) setItems([])
+    })
+    return () => request.abort()
+  }, [inn])
+
+  if (!items.length) return null
+  return <section className="rm-panel rm-case-proof rm-company-news" aria-labelledby="company-news-title">
+    <h2 id="company-news-title">Новости компании</h2>
+    <ul>
+      {items.map(item => <li key={item.id}>
+        <a href={newsLink(item.id, inn)}>{eventName(item)}</a>
+        <div className="rm-meta">{item.source.name} · {formatDay(activityDate(item))}</div>
+      </li>)}
+    </ul>
+    <a href={newsLink(undefined, inn)}>Все новости компании</a>
+  </section>
+}
+
 function EventDetailBody({ id, work, onWorkChange }: {
   id: string
   work?: EventWork
@@ -396,6 +425,19 @@ function EventDetailBody({ id, work, onWorkChange }: {
   const title = eventName(event)
   const holder = event.inn && event.subject === `ИНН ${event.inn}`
     ? event.subject : [event.subject, event.inn && `ИНН ${event.inn}`].filter(Boolean).join(' · ')
+
+  if (isNews(event)) return <section className="rm-case" aria-labelledby="case-title">
+    <header className="rm-title rm-case-title">
+      {newsTopic(event) && <div className="rm-pills"><Badge>{newsTopic(event)}</Badge></div>}
+      <h2 id="case-title">{title}</h2>
+      {event.inn && <p><a href={newsLink(undefined, event.inn)}>{holder}</a></p>}
+    </header>
+    <Sources event={event} action={null} refresh={() => setAttempt(value => value + 1)} />
+    <div className="rm-inline">
+      {event.inn && <a className="rm-secondary" href={radarLink('products', event.inn)}>Продукты по компании</a>}
+      <ShareDialog event={event} action={null} />
+    </div>
+  </section>
 
   return <section className="rm-case" aria-labelledby="case-title">
     <header className="rm-title rm-case-title">
@@ -443,6 +485,7 @@ function EventDetailBody({ id, work, onWorkChange }: {
       </div>
     </section>
     <PublicationMl event={event} />
+    {event.inn && <CompanyNews key={event.inn} inn={event.inn} />}
     <Sources event={event} action={action} refresh={() => setAttempt(value => value + 1)} />
   </section>
 }

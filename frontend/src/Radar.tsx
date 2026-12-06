@@ -6,9 +6,9 @@ import type { DateRange, PeriodDays } from './DateRangePicker'
 import { sourceUrl } from './api'
 import {
   actionFor, actionHeading, actionKindLabels, activityDate, dayAfter, dayKey, eventName, formatDay, formatStamp, laneLabels,
-  periodStart, radarLink, radarStream,
+  loadNews, newsLink, newsTopic, periodStart, radarLink, radarStream,
 } from './radarData'
-import type { EventCard, ManagerAction, Stream } from './radarData'
+import type { EventCard, ManagerAction, NewsFilters, Stream } from './radarData'
 import type { EventWork } from './eventWork'
 import { triggerCatalog } from './triggerCatalog'
 
@@ -16,14 +16,15 @@ export function Badge({ children, tone }: { children: ReactNode; tone?: 'warm' |
   return <span className="rm-pill" data-tone={tone}>{children}</span>
 }
 
-function EntryLink({ id, onOpen, urgent, section = 'events', children }: {
+function EntryLink({ id, onOpen, urgent, section = 'events', href = radarLink(section, id), children }: {
   id: string
   onOpen: (id: string) => void
   urgent?: boolean
-  section?: 'events' | 'history'
+  section?: 'events' | 'history' | 'news'
+  href?: string
   children: ReactNode
 }) {
-  return <a href={radarLink(section, id)} className={section === 'events' ? 'rm-event rm-grid' : 'rm-event rm-history-entry'}
+  return <a href={href} className={`rm-event ${section === 'events' ? 'rm-grid' : section === 'news' ? 'rm-news-entry' : 'rm-history-entry'}`}
     data-urgent={urgent} aria-haspopup="dialog" onClick={event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       event.preventDefault()
@@ -274,6 +275,61 @@ export function Events({ work, today, onOpen }: {
         {canLoadMatches ? 'В загруженных записях совпадений пока нет.' : filtered
           ? 'По выбранным условиям событий нет.' : 'За этот период событий нет.'}
       </p>} />
+    </div>
+  </section>
+}
+
+export function News({ inn, onOpen }: { inn?: string; onOpen: (id: string) => void }) {
+  const [scope, setScope] = useState<NewsFilters['scope']>('')
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const streams = useMemo<Stream[]>(() => [
+    (offset, signal) => loadNews({ inn, scope: inn ? undefined : scope, query }, offset, 16, signal),
+  ], [inn, scope, query])
+  const feed = useFeed(streams)
+  const company = inn && feed.items[0]?.subject
+
+  return <section aria-labelledby="news-title">
+    <header className="rm-title">
+      <div>
+        <h1 id="news-title" tabIndex={-1}>Новости</h1>
+        <p>{inn ? company || `ИНН ${inn}` : 'Робототехника и автоматизация'}</p>
+      </div>
+      {inn && <a className="rm-secondary" href={newsLink()}>Все новости</a>}
+    </header>
+    <div className="rm-panel">
+      <form className="rm-news-controls" onSubmit={event => {
+        event.preventDefault()
+        setQuery(search.trim())
+      }}>
+        <label className="rm-filter-field rm-news-search">
+          <span>Поиск по новостям</span>
+          <input type="search" value={search} maxLength={100} placeholder="Заголовок, тема, компания или канал"
+            onChange={event => {
+              setSearch(event.target.value)
+              if (!event.target.value) setQuery('')
+            }} />
+        </label>
+        <button type="submit" className="rm-secondary">Найти</button>
+        {!inn && <FeedSelect label="Публикации" value={scope ?? ''} onChange={value => setScope(value as NewsFilters['scope'])}>
+          <option value="">Все</option>
+          <option value="company">О компаниях</option>
+          <option value="market">Об отрасли</option>
+        </FeedSelect>}
+      </form>
+      {feed.items.map(event => (
+        <EntryLink key={event.id} id={event.id} onOpen={onOpen} section="news" href={newsLink(event.id, inn)}>
+          <span className="rm-stack">
+            <strong>{eventName(event)}</strong>
+            <span className="rm-meta">{event.source.name} · <time dateTime={activityDate(event)}>{formatDay(activityDate(event))}</time></span>
+            <span className="rm-pills">
+              {event.inn && <Badge>{event.subject}</Badge>}
+              {newsTopic(event) && <Badge tone="neutral">{newsTopic(event)}</Badge>}
+            </span>
+          </span>
+        </EntryLink>
+      ))}
+      <FeedFooter feed={feed} empty={!feed.items.length && <p className="rm-empty">По выбранным условиям публикаций нет.</p>} />
     </div>
   </section>
 }

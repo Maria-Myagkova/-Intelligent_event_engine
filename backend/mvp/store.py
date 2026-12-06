@@ -8,7 +8,9 @@ import re
 import sqlite3
 
 from .domain import Company, Event, MSK, now, signature, source_evidence, source_links
+from .public_telegram import NEWS_KIND
 from .rules import TRIGGER_BY_KIND, recommend, refine_with_history
+from .sources import related_companies
 
 SNAPSHOT_SERIES = {
     'tax_debt': 'tax_debt',
@@ -65,6 +67,11 @@ def timeline(history, current=None):
 
 
 def card(event, observed, current, *, today=None, history=(), allow_products=True):
+    if event.kind == NEWS_KIND and not event.company:
+        matches = related_companies(event.title, current)
+        if len(matches) == 1:
+            facts = {**event.facts, "Связь с компанией": "Однозначное совпадение названия в заголовке"}
+            event = replace(event, company=matches[0], scope="company", facts=facts)
     if event.company and event.company.inn in current:
         event = replace(event, company=current[event.company.inn])
     company = event.company
@@ -169,7 +176,7 @@ class Store:
         with self.connection() as db:
             return [dict(r) for r in db.execute("SELECT * FROM sources ORDER BY id")]
 
-    def events(self, lane=None, kind=None, signals=False, since=None, inn=None, *, today=None):
+    def events(self, lane=None, kind=None, signals=False, since=None, inn=None, *, today=None, exclude_news=False):
         today = today or datetime.now(MSK).date()
         current = self.companies()
         sql = "SELECT * FROM events"
@@ -180,6 +187,12 @@ class Store:
         if inn:
             conditions.append("json_extract(body, '$.company.inn') = ?")
             args.append(inn)
+        if kind:
+            conditions.append("json_extract(body, '$.kind') = ?")
+            args.append(kind)
+        if exclude_news:
+            conditions.append("json_extract(body, '$.kind') != ?")
+            args.append(NEWS_KIND)
         if conditions:
             sql += " WHERE " + " AND ".join(conditions)
         sql += " ORDER BY published DESC, observed DESC, id ASC"
@@ -199,7 +212,7 @@ class Store:
             for item, observed in entries
         ]
         return [item for item in cards if (not lane or item["lane"] == lane)
-                and (not kind or item["event_type"] == kind) and (not signals or item["action"])]
+                and (not signals or item["action"])]
 
     def _company_history(self, db, inn):
         minimum = (datetime.now(MSK).date() - timedelta(days=365)).isoformat()
@@ -221,7 +234,7 @@ class Store:
                 return None
             event = decode_event(row['body'])
             if not event.company:
-                return card(event, row['observed'], {})
+                return card(event, row['observed'], self.companies() if event.kind == NEWS_KIND else {})
             inn = event.company.inn
             history = self._company_history(db, inn)
             check = db.execute('SELECT * FROM company_checks WHERE inn=?', (inn,)).fetchone()

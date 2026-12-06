@@ -150,6 +150,9 @@ export function eventName(event: EventCard) {
   return event.title || eventLabels[event.event_type] || 'Событие компании'
 }
 
+export const isNews = (event: EventCard) => event.event_type === 'telegram_news_review'
+export const newsTopic = (event: EventCard) => event.display_facts.find(fact => fact.label === 'Тема')?.value
+
 export type Page = { items: EventCard[]; next: number | null; total?: number }
 type ApiPage<T> = { items: T[]; total: number }
 export type Stream = (offset: number, signal: AbortSignal) => Promise<Page>
@@ -182,12 +185,27 @@ export function radarLink(section: string, id?: string) {
   return `#${section}${id ? '/' + encodeURIComponent(id) : ''}`
 }
 
+export function newsLink(id?: string, inn?: string | null) {
+  return radarLink('news', id) + (inn ? `?inn=${encodeURIComponent(inn)}` : '')
+}
+
 export function radarStream(window: EventWindow, signals = false): Stream {
   return windowedStream(window, (offset, signal) => {
-    const params = new URLSearchParams({ offset: String(offset), limit: String(pageSize) })
+    const params = new URLSearchParams({ offset: String(offset), limit: String(pageSize), exclude_news: 'true' })
     if (signals) params.set('signals', 'true')
     return api<ApiPage<EventCard>>(`/api/v1/radar/events?${params}`, { signal })
   })
+}
+
+export type NewsFilters = { inn?: string; scope?: 'company' | 'market' | ''; query?: string }
+
+export async function loadNews(filters: NewsFilters, offset: number, limit: number, signal: AbortSignal): Promise<Page> {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+  if (filters.inn) params.set('inn', filters.inn)
+  if (filters.scope) params.set('scope', filters.scope)
+  if (filters.query) params.set('query', filters.query)
+  const { items, total } = await api<ApiPage<EventCard>>(`/api/v1/radar/news?${params}`, { signal })
+  return { items, total, next: offset + limit < total ? offset + limit : null }
 }
 
 export async function loadEvent(id: string, signal: AbortSignal): Promise<EventCard> {

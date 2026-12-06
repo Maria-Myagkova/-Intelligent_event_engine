@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Catalog, Events, History } from './Radar'
+import { Catalog, Events, History, News } from './Radar'
 import { Dashboard } from './Dashboard'
 import { EventDetail } from './EventDetail'
 import { CompanyProducts } from './CompanyProducts'
-import { dayKey, radarLink } from './radarData'
+import { dayKey, newsLink, radarLink } from './radarData'
 import { readWork, workKey } from './eventWork'
 import type { EventWork } from './eventWork'
 import './style.css'
@@ -12,19 +12,26 @@ import './radar.css'
 
 const navigation = {
   events: { label: 'Лента событий', icon: 'events' },
+  news: { label: 'Новости', icon: 'news' },
   products: { label: 'Продукты ПСБ', icon: 'products' },
   dashboard: { label: 'Дашборд', icon: 'dashboard' },
   history: { label: 'История', icon: 'history' },
   catalog: { label: 'Каталог триггеров', icon: 'catalog' },
 }
 type Section = keyof typeof navigation
-type Route = { section: Section; id?: string }
+type Route = { section: Section; id?: string; inn?: string }
 function readRoute(hash = window.location.hash): Route {
-  const [path, encodedId] = hash.slice(1).split('?')[0].split('/')
-  const section = path === 'catalog' || path === 'history' || path === 'dashboard' || path === 'products' ? path : 'events'
+  const [address, params] = hash.slice(1).split('?')
+  const [path, encodedId] = address.split('/')
+  const section = path === 'catalog' || path === 'history' || path === 'dashboard' || path === 'products' || path === 'news'
+    ? path : 'events'
+  const inn = section === 'news' ? new URLSearchParams(params).get('inn') : null
   try {
     const id = (path === 'signals' || path === section) && encodedId ? decodeURIComponent(encodedId) : undefined
-    return { section, id: id && (section === 'products' || !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id)) ? id : undefined }
+    return {
+      section, id: id && !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id) ? id : undefined,
+      inn: inn && /^(?:\d{10}|\d{12})$/.test(inn) ? inn : undefined,
+    }
   } catch {
     return { section }
   }
@@ -74,12 +81,14 @@ function App() {
   }
 
   function closeDetail() {
-    if (readRoute().id) window.history.replaceState(window.history.state, '', radarLink(route.section, undefined))
-    setRoute({ section: route.section })
+    if (readRoute().id) {
+      const link = route.section === 'news' ? newsLink(undefined, route.inn) : radarLink(route.section)
+      window.history.replaceState(window.history.state, '', link)
+    }
+    setRoute({ ...route, id: undefined })
     window.requestAnimationFrame(() => {
       if (document.activeElement === document.body) {
-        document.getElementById(route.section === 'history' ? 'history-title' : 'events-title')
-          ?.focus({ preventScroll: true })
+        document.getElementById(`${route.section}-title`)?.focus({ preventScroll: true })
       }
     })
   }
@@ -101,11 +110,12 @@ function App() {
         <Events work={work} today={today}
           onOpen={id => setRoute({ section: 'events', id })} />
       </div>}
+      {route.section === 'news' && <News key={route.inn} inn={route.inn} onOpen={id => setRoute({ ...route, id })} />}
       {route.section === 'dashboard' && <Dashboard today={today} work={work} />}
       {route.section === 'products' && <CompanyProducts companyId={route.id} />}
       {route.section === 'history' && <History work={work}
         onOpen={id => setRoute({ section: 'history', id })} />}
-      {route.id && (route.section === 'events' || route.section === 'history') && (
+      {route.id && (route.section === 'events' || route.section === 'history' || route.section === 'news') && (
         <EventDetail key={route.id} id={route.id}
           work={work.get(route.id)} onWorkChange={value => updateWork(route.id!, value)} onClose={closeDetail} />
       )}
