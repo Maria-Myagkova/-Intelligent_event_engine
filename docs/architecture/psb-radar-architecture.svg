@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1610" viewBox="0 0 2200 1610" role="img" aria-labelledby="title desc">
+<title id="title">Архитектура ПСБ Радара</title>
+<desc id="desc">Текущая архитектура проекта: React, FastAPI, фоновые адаптеры источников, обработка событий, проверка компаний, рекомендации продуктов, SQLite, необязательный DeepSeek и отдельные учебные прогнозы LightGBM</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#68839c"/></marker></defs>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#203a54} .title{font-size:34px;font-weight:700} .sub{font-size:20px;fill:#526e8b} .heading{font-size:22px;font-weight:700} .body{font-size:20px} .small{font-size:18px;fill:#526e8b} .edge{fill:none;stroke:#68839c;stroke-width:1.8;stroke-linejoin:round;marker-end:url(#arrow)} .optional{stroke-dasharray:8 6} rect{stroke:#ccdaea;stroke-width:1.2}</style>
+<rect width="2200" height="1610" fill="#ffffff" stroke="none"/>
+
+<text x="52" y="59" class="title" text-anchor="start">Архитектура ПСБ Радара</text>
+<text x="52" y="104" class="sub" text-anchor="start">Модульный монолит · React / TypeScript · FastAPI · SQLite · пилот в робототехнике</text>
+<rect x="650" y="140" width="900" height="105" rx="12" fill="#eaf2fd"/>
+<text x="1100.0" y="170.5" class="heading" text-anchor="middle">Frontend · React / TypeScript</text>
+<text x="1100.0" y="199.5" class="body" text-anchor="middle">Лента событий · карточки компаний · продукты ПСБ · дашборд</text>
+<text x="1100.0" y="228.5" class="body" text-anchor="middle">Вход по ключу · публичное демо · обновление ленты каждую минуту</text>
+<rect x="45" y="290" width="2110" height="975" rx="16" fill="#f5f8fc"/>
+<text x="85" y="326" class="heading" text-anchor="start">Backend · FastAPI / Pydantic · один процесс и фоновые потоки</text>
+<path d="M1100 245 V350" class="edge" marker-start="url(#arrow)"/>
+<path d="M650 405 H520" class="edge" marker-start="url(#arrow)"/>
+<path d="M1550 405 H1675" class="edge" marker-start="url(#arrow)"/>
+<path d="M1100 460 V505 H305 V555" class="edge"/>
+<path d="M1100 505 H835 V555" class="edge"/>
+<path d="M1100 505 H1375 V555" class="edge"/>
+<path d="M1375 505 H1900 V555" class="edge"/>
+<path d="M305 705 V835" class="edge"/>
+<path d="M610 630 H565 V770 H390 V835" class="edge"/>
+<path d="M520 910 H610" class="edge"/>
+<path d="M1060 910 H1150" class="edge"/>
+<path d="M1375 835 V705" class="edge"/>
+<path d="M1690 630 H1600" class="edge"/>
+<path d="M1375 985 V1100" class="edge"/>
+<path d="M1600 1180 H2140 V405 H2105" class="edge"/>
+<path d="M1060 650 H1100 V770 H1900 V835" class="edge optional"/>
+<path d="M1690 910 H1650 V1135 H1600" class="edge optional"/>
+<path d="M305 1330 V985" class="edge"/>
+<path d="M1375 1330 V1295 H1665 V650 H1600" class="edge"/>
+<path d="M1900 985 V1330" class="edge optional" marker-start="url(#arrow)"/>
+<rect x="650" y="350" width="900" height="110" rx="12" fill="#eaf2fd"/>
+<text x="1100.0" y="383.0" class="heading" text-anchor="middle">API · FastAPI / Pydantic</text>
+<text x="1100.0" y="412.0" class="body" text-anchor="middle">HTTP / JSON · проверка запросов · доступ по ролям</text>
+<text x="1100.0" y="441.0" class="body" text-anchor="middle">Чтение карточек · запуск обновлений · выдача рекомендаций</text>
+<rect x="90" y="350" width="430" height="110" rx="12" fill="#f0ebf8"/>
+<text x="305.0" y="383.0" class="heading" text-anchor="middle">Доступ сотрудников</text>
+<text x="305.0" y="412.0" class="body" text-anchor="middle">Администратор · ключи · сессии</text>
+<text x="305.0" y="441.0" class="body" text-anchor="middle">Демо с отдельным публичным срезом</text>
+<rect x="1675" y="350" width="430" height="110" rx="12" fill="#eaf2fd"/>
+<text x="1890.0" y="383.0" class="heading" text-anchor="middle">Выдача менеджеру</text>
+<text x="1890.0" y="412.0" class="body" text-anchor="middle">Лента · продукты · история</text>
+<text x="1890.0" y="441.0" class="body" text-anchor="middle">Ссылки · риски · уведомления</text>
+<rect x="90" y="555" width="430" height="150" rx="12" fill="#e7f4f1"/>
+<text x="305.0" y="593.5" class="heading" text-anchor="middle">Планировщик сбора</text>
+<text x="305.0" y="622.5" class="body" text-anchor="middle">Расписание · повторы при ошибках</text>
+<text x="305.0" y="651.5" class="body" text-anchor="middle">Telegram каждые 5 минут</text>
+<text x="305.0" y="680.5" class="body" text-anchor="middle">Новости и RSS каждые 30 минут</text>
+<rect x="610" y="555" width="450" height="150" rx="12" fill="#eaf2fd"/>
+<text x="835.0" y="593.5" class="heading" text-anchor="middle">История компании</text>
+<text x="835.0" y="622.5" class="body" text-anchor="middle">Сбор сведений по ИНН</text>
+<text x="835.0" y="651.5" class="body" text-anchor="middle">Очередь проверок в SQLite</text>
+<text x="835.0" y="680.5" class="body" text-anchor="middle">Автозапуск и ручное обновление</text>
+<rect x="1150" y="555" width="450" height="150" rx="12" fill="#eaf2fd"/>
+<text x="1375.0" y="593.5" class="heading" text-anchor="middle">Подбор продуктов ПСБ</text>
+<text x="1375.0" y="622.5" class="body" text-anchor="middle">Правила по фактам и триггерам</text>
+<text x="1375.0" y="651.5" class="body" text-anchor="middle">TF-IDF + логистическая регрессия</text>
+<text x="1375.0" y="680.5" class="body" text-anchor="middle">До 3 продуктов · условия · риски</text>
+<rect x="1690" y="555" width="420" height="150" rx="12" fill="#fff4dd"/>
+<text x="1900.0" y="593.5" class="heading" text-anchor="middle">Учебные прогнозы</text>
+<text x="1900.0" y="622.5" class="body" text-anchor="middle">LightGBM · 113 триггеров</text>
+<text x="1900.0" y="651.5" class="body" text-anchor="middle">Синтетические компании</text>
+<text x="1900.0" y="680.5" class="body" text-anchor="middle">Отдельный режим продуктов</text>
+<text x="610" y="809" class="small" text-anchor="start">Обработка поступающих данных</text>
+<rect x="90" y="835" width="430" height="150" rx="12" fill="#e7f4f1"/>
+<text x="305.0" y="873.5" class="heading" text-anchor="middle">Адаптеры источников</text>
+<text x="305.0" y="902.5" class="body" text-anchor="middle">HTTP / HTML / RSS / XML / JSON</text>
+<text x="305.0" y="931.5" class="body" text-anchor="middle">Сохранение позиции и даты</text>
+<text x="305.0" y="960.5" class="body" text-anchor="middle">Контроль ошибок и повторов</text>
+<rect x="610" y="835" width="450" height="150" rx="12" fill="#eaf2fd"/>
+<text x="835.0" y="873.5" class="heading" text-anchor="middle">Извлечение событий</text>
+<text x="835.0" y="902.5" class="body" text-anchor="middle">Нормализация · объединение дублей</text>
+<text x="835.0" y="931.5" class="body" text-anchor="middle">Правила · TF-IDF + LR / SVM</text>
+<text x="835.0" y="960.5" class="body" text-anchor="middle">Тип события · стадия · дата · цитата</text>
+<rect x="1150" y="835" width="450" height="150" rx="12" fill="#eaf2fd"/>
+<text x="1375.0" y="873.5" class="heading" text-anchor="middle">Проверка компании и факта</text>
+<text x="1375.0" y="902.5" class="body" text-anchor="middle">ИНН · название · роль · статус МСП</text>
+<text x="1375.0" y="931.5" class="body" text-anchor="middle">Подтверждённый сигнал → подбор</text>
+<text x="1375.0" y="960.5" class="body" text-anchor="middle">Неоднозначный → на проверку</text>
+<rect x="1690" y="835" width="420" height="150" rx="12" fill="#f0ebf8"/>
+<text x="1900.0" y="873.5" class="heading" text-anchor="middle">Уточнение контекста</text>
+<text x="1900.0" y="902.5" class="body" text-anchor="middle">Фоновая проверка публикаций</text>
+<text x="1900.0" y="931.5" class="body" text-anchor="middle">Сверка цитат и компании</text>
+<text x="1900.0" y="960.5" class="body" text-anchor="middle">Дополнение истории</text>
+<text x="630" y="1054" class="small" text-anchor="start">Состояние источников и событий сохраняется между запусками</text>
+<rect x="610" y="1100" width="990" height="120" rx="12" fill="#eaf2fd"/>
+<text x="1105.0" y="1138.0" class="heading" text-anchor="middle">Store · SQLite + локальные файлы</text>
+<text x="1105.0" y="1167.0" class="body" text-anchor="middle">Компании · события · история · уведомления · ключи · сессии · очередь проверок</text>
+<text x="1105.0" y="1196.0" class="body" text-anchor="middle">Файлы выпусков источников · контрольные позиции · сохранённые модели</text>
+<text x="90" y="1306" class="small" text-anchor="start">Внешние источники</text>
+<rect x="90" y="1330" width="970" height="155" rx="12" fill="#ffffff"/>
+<text x="575.0" y="1371.0" class="heading" text-anchor="middle">ФНС · НАУРР · новости · закупки · Telegram</text>
+<text x="575.0" y="1400.0" class="body" text-anchor="middle">ФНС: МСП, господдержка, долг, отчётность и численность</text>
+<text x="575.0" y="1429.0" class="body" text-anchor="middle">НАУРР: реестр и кейсы · ЦРБП / ФРП / сайты компаний / RSS</text>
+<text x="575.0" y="1458.0" class="body" text-anchor="middle">Закупки через СпросРадар API · открытые страницы Telegram</text>
+<rect x="1150" y="1330" width="450" height="155" rx="12" fill="#ffffff"/>
+<text x="1375.0" y="1371.0" class="heading" text-anchor="middle">Каталог продуктов ПСБ</text>
+<text x="1375.0" y="1400.0" class="body" text-anchor="middle">Названия и ссылки на сайт банка</text>
+<text x="1375.0" y="1429.0" class="body" text-anchor="middle">Описания и условия применимости</text>
+<text x="1375.0" y="1458.0" class="body" text-anchor="middle">Локальный справочник</text>
+<rect x="1690" y="1330" width="420" height="155" rx="12" fill="#f0ebf8"/>
+<text x="1900.0" y="1371.0" class="heading" text-anchor="middle">DeepSeek · внешний API</text>
+<text x="1900.0" y="1400.0" class="body" text-anchor="middle">Необязательный разбор текстов</text>
+<text x="1900.0" y="1429.0" class="body" text-anchor="middle">При настроенном доступе</text>
+<text x="1900.0" y="1458.0" class="body" text-anchor="middle">Не выбирает продукты</text>
+<rect x="65" y="1522" width="2070" height="62" rx="10" fill="#fff4dd"/>
+<text x="85" y="1548" class="small" text-anchor="start">Telegram попадает в отраслевую ленту на проверку · рекомендация требует подтверждённой компании и события</text>
+<text x="85" y="1573" class="small" text-anchor="start">Учебные прогнозы отделены от реальных событий · DeepSeek добавляет контекст · пунктир обозначает необязательный разбор</text>
+</svg>
