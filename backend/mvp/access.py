@@ -90,7 +90,13 @@ class AccessStore:
             if len(self.attempts) > 2048:
                 self.attempts.popitem(last=False)
 
-        token_hash = digest(key.strip())
+        value = key.strip()
+        if admin:
+            if assignment := re.fullmatch(r'RADAR_ADMIN_KEY\s*=\s*(.+)', value):
+                value = assignment[1].strip()
+            if len(value) >= 2 and value[0] in {'"', "'"} and value[-1] == value[0]:
+                value = value[1:-1]
+        token_hash = digest(value)
         if admin and self.admin_digest and compare_digest(self.admin_digest, token_hash):
             return self.start(request, response, 'admin')
         if not admin:
@@ -99,7 +105,8 @@ class AccessStore:
                                  (token_hash,)).fetchone()
             if row:
                 return self.start(request, response, 'employee', row['id'], row['label'])
-        raise HTTPException(401, 'Ключ неверен или отозван.')
+        message = 'Неверный ключ администратора.' if admin else 'Ключ неверен или отозван.'
+        raise HTTPException(401, message)
 
     def issue(self, label):
         key = 'psb_' + token_urlsafe(32)

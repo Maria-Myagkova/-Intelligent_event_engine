@@ -46,7 +46,8 @@ function SignIn({ admin, available, onLogin }: { admin: boolean; available?: boo
   return <AccessFrame>
     <div className="rm-access-intro">
       <h1>{admin ? 'Вход администратора' : 'Вход для сотрудников'}</h1>
-      <p>{admin ? 'Введите ключ администратора Радара.' : 'Введите ключ доступа, выданный администратором.'}</p>
+      <p>{admin ? <>Вставьте ключ администратора или всю строку <code>RADAR_ADMIN_KEY=…</code> из настроек.</>
+        : 'Введите ключ доступа, выданный администратором.'}</p>
     </div>
     <form className="rm-access-form" onSubmit={event => { event.preventDefault(); void enter() }}>
       <label>{admin ? 'Ключ администратора' : 'Ключ доступа'}

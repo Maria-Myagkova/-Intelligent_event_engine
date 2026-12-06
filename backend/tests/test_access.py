@@ -18,7 +18,8 @@ def test_admin_issues_employee_key_and_revokes_existing_session(tmp_path):
         assert employee.get(EVENTS).status_code == 401
         assert employee.get(f'{ACCESS}/keys').status_code == 401
         assert employee.post(f'{ACCESS}/login', json={'key': ADMIN}).status_code == 401
-        signed_in = admin.post(f'{ACCESS}/login', json={'key': ADMIN, 'admin': True})
+        assert admin.post(f'{ACCESS}/login', json={'key': 'RADAR_ADMIN_KEY', 'admin': True}).status_code == 401
+        signed_in = admin.post(f'{ACCESS}/login', json={'key': f' RADAR_ADMIN_KEY="{ADMIN}"\n', 'admin': True})
         assert signed_in.json()['role'] == 'admin'
         assert 'HttpOnly' in signed_in.headers['set-cookie']
         assert 'SameSite=strict' in signed_in.headers['set-cookie']
