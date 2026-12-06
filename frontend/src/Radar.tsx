@@ -421,7 +421,7 @@ export function Catalog({ groupId, onGroupChange }: { groupId?: string; onGroupC
             aria-pressed={selected.id === id} aria-controls="catalog-rules" onClick={() => onGroupChange(id)}>
             <span className="rm-cat-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d={categoryIcons[name] ?? 'M4 6h16 M4 12h16 M4 18h16'} />
               </svg>
             </span>

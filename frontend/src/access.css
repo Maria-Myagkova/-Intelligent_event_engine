@@ -4,7 +4,7 @@
   justify-content:center;
   min-height:100dvh;
   padding:24px 16px;
-  background:var(--lav);
+  background:var(--canvas);
 }
 
 #radar-manager.rm-access > .rm-access-card {
@@ -26,8 +26,12 @@
 #radar-manager .rm-access-form input:focus {border-color:#3249aa;outline:none;box-shadow:none}
 #radar-manager .rm-access-link {justify-self:start;color:var(--violet-deep);font-size:var(--caption-size)}
 #radar-manager :is(.rm-access-card,.rm-admin-panel) [role="alert"] {color:var(--berry);font-size:var(--caption-size)}
-#radar-manager .rm-session-actions {display:grid;gap:8px}
-#radar-manager .rm-session-actions .rm-secondary {min-height:38px;text-align:center}
+#radar-manager .rm-session-actions {display:grid;gap:12px;margin-top:auto;padding-top:20px;border-top:1px solid var(--line)}
+#radar-manager .rm-session-profile {display:flex;align-items:center;gap:12px;padding-inline:4px}
+#radar-manager .rm-session-avatar {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--lav);color:var(--violet-deep);font-weight:var(--weight-label)}
+#radar-manager .rm-session-info {display:grid;min-width:0;gap:2px;line-height:1.35;overflow-wrap:anywhere}
+#radar-manager .rm-session-info strong {font-weight:var(--weight-label)}
+#radar-manager .rm-session-actions .rm-secondary {min-height:44px;border-radius:10px;text-align:center}
 #radar-manager :is(.rm-session-actions,.rm-admin-header) a.rm-secondary {display:inline-grid;place-items:center;text-decoration:none}
 
 #radar-manager.rm-admin {display:block}
@@ -42,5 +46,5 @@
 #radar-manager .rm-admin-keys li {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-block:10px}
 
 @media (max-width:720px) {
-  #radar-manager .rm-session-actions {display:flex;align-items:center;flex-wrap:wrap}
+  #radar-manager .rm-session-actions {padding-top:12px}
 }

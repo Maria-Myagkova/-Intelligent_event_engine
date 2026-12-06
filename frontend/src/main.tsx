@@ -4,8 +4,8 @@ import { Catalog, Events, History } from './Radar'
 import { Dashboard } from './Dashboard'
 import { EventDetail } from './EventDetail'
 import { Access } from './Access'
+import { Brand } from './Brand'
 import type { SignedIn } from './Access'
-import { CompanyProducts } from './CompanyProducts'
 import { dayKey, radarLink } from './radarData'
 import { readWork, workKey } from './eventWork'
 import type { EventWork } from './eventWork'
@@ -14,7 +14,6 @@ import './radar.css'
 
 const navigation = {
   events: { label: 'Лента событий', icon: 'events' },
-  products: { label: 'Продукты ПСБ', icon: 'products' },
   dashboard: { label: 'Дашборд', icon: 'dashboard' },
   history: { label: 'История', icon: 'history' },
   catalog: { label: 'Каталог триггеров', icon: 'catalog' },
@@ -23,11 +22,10 @@ type Section = keyof typeof navigation
 type Route = { section: Section; id?: string }
 function readRoute(hash = window.location.hash): Route {
   const [path, encodedId] = hash.slice(1).split('?')[0].split('/')
-  const section = path === 'catalog' || path === 'history' || path === 'dashboard' || path === 'products' ? path : 'events'
+  const section = path === 'catalog' || path === 'history' || path === 'dashboard' ? path : 'events'
   try {
     const id = (path === 'signals' || path === section) && encodedId ? decodeURIComponent(encodedId) : undefined
-    const trainingCompany = section === 'products' && /^SYN-PSB-\d{6}$/.test(id ?? '')
-    return { section, id: id && (trainingCompany || !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id)) ? id : undefined }
+    return { section, id: id && !/^(?:sample:|synthetic:|SYN-PSB-)/i.test(id) ? id : undefined }
   } catch {
     return { section }
   }
@@ -88,9 +86,13 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
     })
   }
 
+  const isDemo = session.role === 'demo'
+  const roleLabel = session.role === 'admin' ? 'Администратор' : 'Сотрудник'
+  const profileName = isDemo ? 'Демонстрация' : session.label?.trim() || roleLabel
+
   return <div id="radar-manager">
     <aside className="rm-sidebar">
-      <a className="rm-brand" href={radarLink('events', undefined)}><span className="rm-mark" aria-hidden="true" />ПСБ Радар</a>
+      <Brand href={radarLink('events', undefined)} />
       <nav aria-label="Разделы">
         {Object.entries(navigation).map(([section, { label, icon }]) => <a key={section} href={radarLink(section, undefined)}
           aria-current={route.section === section ? 'page' : undefined}>
@@ -98,11 +100,16 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
         </a>)}
       </nav>
       <div className="rm-session-actions">
-        {session.role === 'demo' && <span className="rm-meta">Демо · публичные данные</span>}
+        <div className="rm-session-profile">
+          <span className="rm-session-avatar" aria-hidden="true">{Array.from(profileName)[0]?.toLocaleUpperCase('ru')}</span>
+          <div className="rm-session-info">
+            <strong>{profileName}</strong>
+            <span className="rm-meta">{isDemo ? 'Публичные данные' : profileName !== roleLabel ? roleLabel : 'Вход по ключу'}</span>
+          </div>
+        </div>
         {session.role === 'admin' && <a className="rm-secondary" href="#admin">Ключи доступа</a>}
-        <button className="rm-secondary" type="button" onClick={exit}>{session.role === 'demo' ? 'Войти по ключу' : 'Выйти'}</button>
+        <button className="rm-secondary" type="button" onClick={exit}>{isDemo ? 'Войти по ключу' : 'Выйти'}</button>
       </div>
-      <div className="rm-segment"><span>Сегмент</span><strong>Робототехника, автоматизация и приборостроение</strong></div>
     </aside>
     <main className="rm-main">
       {!storageAvailable && <p className="rm-storage-status" role="status">Статус работы доступен до закрытия страницы.</p>}
@@ -111,7 +118,6 @@ function App({ session, exit }: { session: SignedIn; exit: () => void }) {
           onOpen={id => setRoute({ section: 'events', id })} />
       </div>}
       {route.section === 'dashboard' && <Dashboard today={today} work={work} />}
-      {route.section === 'products' && <CompanyProducts companyId={route.id} />}
       {route.section === 'history' && <History work={work}
         onOpen={id => setRoute({ section: 'history', id })} />}
       {route.id && (route.section === 'events' || route.section === 'history') && (

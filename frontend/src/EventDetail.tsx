@@ -13,11 +13,24 @@ function SourceLink({ url, label = 'Открыть источник' }: { url?: 
 }
 
 function ProofItem({ proof, sourcePage }: { proof: Proof; sourcePage?: string | null }) {
-  return <div>
-    <blockquote>{proof.quote}</blockquote>
-    {proof.locator && <p className="rm-meta">{proof.locator.xml_file} · запись {proof.locator.record_id}</p>}
+  const previous = proof.quote.match(/^Предыдущий выпуск на (\d{4}-\d{2}-\d{2}) проверен по ИНН$/u)
+  const taxRecord = /^Запись ФНС по ИНН \d+$/u.test(proof.quote)
+  const previousDate = previous?.[1]
+  const previousDay = previousDate && formatDay(previousDate)
+  const archiveLabel = previousDay ? `Скачать предыдущий выпуск от ${previousDay} (ZIP)`
+    : taxRecord ? 'Скачать выпуск с записью компании (ZIP)' : 'Скачать выпуск ФНС (ZIP)'
+  return <div className="rm-proof-item">
+    {previousDay ? <p>Проверен предыдущий выпуск ФНС от <time dateTime={previousDate}>{previousDay}</time></p>
+      : taxRecord ? <p>{proof.quote}</p> : <blockquote>{proof.quote}</blockquote>}
     {proof.url !== sourcePage && <SourceLink url={proof.url} />}
-    <SourceLink url={proof.release_url} label="Скачать выпуск ФНС (ZIP)" />
+    <SourceLink url={proof.release_url} label={archiveLabel} />
+    {proof.locator && <details className="rm-proof-locator">
+      <summary>Детали записи</summary>
+      <dl>
+        <div><dt>Файл в архиве</dt><dd>{proof.locator.xml_file}</dd></div>
+        <div><dt>Идентификатор записи</dt><dd>{proof.locator.record_id}</dd></div>
+      </dl>
+    </details>}
   </div>
 }
 
@@ -34,7 +47,7 @@ function FactTiles({ tiles, className = '' }: { tiles: (Fact & { metric: boolean
     {tiles.map(({ label, value, metric }) => (
       <div className="rm-fact" data-metric={metric} key={label}>
         <dt>{label}</dt>
-        <dd>{value}</dd>
+        <dd>{typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : value}</dd>
       </div>
     ))}
   </dl>
@@ -440,7 +453,6 @@ function EventDetailBody({ id, work, onWorkChange, showMl }: {
         </button>}
         {!completed && <CompletionForm event={event} title={title} onComplete={onWorkChange} />}
         <ShareDialog event={event} action={action} />
-        {event.inn && <a className="rm-secondary" href={radarLink('products', event.inn)}>Продукты по компании</a>}
       </div>
     </section>
     {showMl && <PublicationMl event={event} />}
