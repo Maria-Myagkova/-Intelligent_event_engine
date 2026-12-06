@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from hashlib import sha256
 from hmac import compare_digest
+import os
 import re
 from secrets import token_hex, token_urlsafe
 from threading import Lock
@@ -141,7 +142,9 @@ async def protect_api(request, call_next):
             target = urlsplit(origin)
         except ValueError:
             return JSONResponse({'detail': 'Некорректный адрес сайта.'}, status_code=403)
-        if target.scheme not in {'http', 'https'} or target.netloc != request.url.netloc:
+        public_origin = os.getenv('RADAR_PUBLIC_ORIGIN', '').rstrip('/')
+        configured_origin = bool(public_origin) and origin.rstrip('/') == public_origin
+        if target.scheme not in {'http', 'https'} or (target.netloc != request.url.netloc and not configured_origin):
             return JSONResponse({'detail': 'Запрос с другого сайта отклонён.'}, status_code=403)
     access = request.app.state.access
     session = request.state.session = access.session(request)

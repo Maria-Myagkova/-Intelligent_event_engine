@@ -75,3 +75,11 @@ def test_cross_origin_login_is_blocked_and_https_cookie_is_secure(tmp_path):
                                json={'key': ADMIN, 'admin': True})
         assert response.json()['role'] == 'admin'
         assert 'Secure' in response.headers['set-cookie']
+
+
+def test_configured_public_origin_works_behind_reverse_proxy(tmp_path, monkeypatch):
+    monkeypatch.setenv('RADAR_PUBLIC_ORIGIN', 'https://radar.example.com')
+    with TestClient(create_app(tmp_path, live=False, seed=False), base_url='http://internal:3000') as client:
+        assert client.post(f'{ACCESS}/demo', headers={'Origin': 'https://radar.example.com'}).status_code == 200
+        assert client.post(f'{ACCESS}/demo', headers={'Origin': 'https://other.example.com'}).status_code == 403
+        assert client.post(f'{ACCESS}/demo', headers={'Origin': 'https://radar.example.com.evil.test'}).status_code == 403
