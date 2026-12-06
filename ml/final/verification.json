@@ -3,19 +3,19 @@
   "jupyter_runs": [
     {
       "run": 1,
-      "input": "clean copy of bundle",
-      "executed_code_cells": 15,
+      "input": "independent clean copy of repository notebook",
+      "executed_code_cells": 16,
       "errors": 0
     },
     {
       "run": 2,
-      "input": "extracted test archive",
-      "executed_code_cells": 15,
+      "input": "independent clean copy of repository notebook",
+      "executed_code_cells": 16,
       "errors": 0
     }
   ],
-  "notebook_code_sha256": "8dce1a1b13dc04326c25e1be853c0516e6c9c8e5a2525b55690f15a388ecad01",
-  "matching_csv_tables": 22,
+  "notebook_code_sha256": "412870e24006e46894ac4c51d45d45f2867c8876be8d3778388094ddbba87129",
+  "matching_csv_tables": 25,
   "matching_csv_names": [
     "catalogue_architectures.csv",
     "catalogue_label_support.csv",
@@ -37,7 +37,10 @@
     "text_grouped_predictions.csv",
     "text_label_support.csv",
     "text_metrics.csv",
+    "trigger_benchmark.csv",
+    "trigger_catalog_coverage.csv",
     "trigger_coverage.csv",
+    "trigger_metrics.csv",
     "trigger_relationships.csv"
   ],
   "frozen_prospective_fns_queue_matches": true,
@@ -45,6 +48,8 @@
   "previous_benchmark_checked_metrics_per_row": 16,
   "previous_benchmark_absolute_float_tolerance": 1e-07,
   "notebook_checks": {
+    "forecast_catalog_triggers": 113,
+    "trigger_metric_rows": 452,
     "reference_checks": "passed",
     "tabular_targets": [
       "T001",
@@ -63,5 +68,6 @@
     "checked_market_project_histories": 5,
     "fns_forward_state": "awaiting_release",
     "bank_export_state": "awaiting_operational_export"
-  }
+  },
+  "unchanged_previous_csv_tables": 22
 }

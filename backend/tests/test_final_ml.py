@@ -44,3 +44,15 @@ def test_publication_analysis_returns_a_candidate_without_recording_an_event(tmp
         assert client.get('/api/v1/radar/events').json()['total'] == 0
         assert client.get('/api/v1/radar/notifications').json()['unread'] == 0
         assert client.post('/api/v1/radar/ml/publication', json={'title': '  '}).status_code == 422
+
+
+def test_trigger_benchmark_covers_catalog(tmp_path):
+    with TestClient(create_app(tmp_path, live=False, seed=False)) as client:
+        response = client.get('/api/v1/radar/ml/trigger-benchmark')
+        assert response.status_code == 200
+        report = response.json()
+        assert report['dataset'] == 'scenario' and report['forecast_model'] == 'LightGBM'
+        assert report['target_count'] == 113
+        assert [row['trigger_id'] for row in report['items']] == [f'T{i:03}' for i in range(1, 114)]
+        assert {row['n'] for row in report['items']} == {4800}
+        assert {row['trigger_id'] for row in report['items'] if row['public_ap'] is not None} == {'T001', 'T002'}

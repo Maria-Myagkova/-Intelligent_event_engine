@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 router = APIRouter(prefix='/api/v1/radar/ml', tags=['ML'])
@@ -31,6 +32,14 @@ def overview():
 @router.get('/benchmark')
 def benchmark():
     return overview()
+
+
+@router.get('/trigger-benchmark', response_class=FileResponse)
+def trigger_benchmark():
+    report = PACKAGE / 'runtime' / 'trigger_benchmark.json'
+    if not report.is_file():
+        raise HTTPException(503, 'Отчёт по триггерам недоступен')
+    return FileResponse(report, media_type='application/json')
 
 
 @lru_cache(maxsize=2)

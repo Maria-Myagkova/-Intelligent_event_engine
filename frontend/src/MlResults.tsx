@@ -17,6 +17,13 @@ type TaxQueue = {
   as_of: string; target_release: string; source_url: string; eligible: number; total: number
   items: { rank: number; company_id: string; score: number }[]
 }
+type TriggerBenchmark = {
+  forecast_model: string
+  items: {
+    trigger_id: string; name: string; family: string; horizon_days: number
+    n: number; positive: number; ap: number; precision_at_5pct: number
+  }[]
+}
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 })
 const number = new Intl.NumberFormat('ru-RU')
 const pageSize = 10
@@ -66,6 +73,48 @@ function ForecastQueue({ target }: { target: TaxTarget }) {
   </>
 }
 
+function TriggerBenchmarkPanel() {
+  const [started, setStarted] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [report, setReport] = useState<TriggerBenchmark | null>(null)
+  const [selected, setSelected] = useState('T001')
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    if (!started) return
+    const request = new AbortController()
+    setError(false)
+    void api<TriggerBenchmark>('/api/v1/radar/ml/trigger-benchmark', { signal: request.signal }).then(result => {
+      if (!request.signal.aborted) setReport(result)
+    }).catch(() => {
+      if (!request.signal.aborted) setError(true)
+    })
+    return () => request.abort()
+  }, [started, attempt])
+
+  const trigger = report?.items.find(row => row.trigger_id === selected)
+  return <details className="rm-ml-benchmark" onToggle={event => {
+    if (event.currentTarget.open) setStarted(true)
+  }}>
+    <summary>Проверка 113 триггеров</summary>
+    {error ? <p className="rm-inline" role="alert">Отчёт недоступен.
+      <button className="rm-secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Повторить</button>
+    </p> : started && !report && <p className="rm-meta" role="status">Загружаем отчёт…</p>}
+    {report && trigger && <>
+      <p className="rm-meta">Проверка {report.forecast_model} на отложенных сценариях.</p>
+      <label className="rm-ml-select">Триггер
+        <select value={selected} onChange={event => setSelected(event.target.value)}>
+          {report.items.map(row => <option value={row.trigger_id} key={row.trigger_id}>{row.trigger_id} · {row.name}</option>)}
+        </select>
+      </label>
+      <div aria-live="polite">
+        <p>{trigger.family} · Горизонт {trigger.horizon_days} дней</p>
+        <p className="rm-meta">Срабатываний в тесте {number.format(trigger.positive)} из {number.format(trigger.n)}.
+          {' '}AP {percent.format(trigger.ap)} · Точность в верхних 5% {percent.format(trigger.precision_at_5pct)}.</p>
+      </div>
+    </>}
+  </details>
+}
+
 export function MlDashboard() {
   const [target, setTarget] = useState<TaxTarget>('material_growth')
   const [benchmark, setBenchmark] = useState<MlBenchmark | null>(null)
@@ -96,6 +145,7 @@ export function MlDashboard() {
         {' '}с {benchmark.publications.before} до {benchmark.publications.after} на {benchmark.publications.unconfirmed} публикацию соответствующих типов.
         {' '}На ручную проверку направлено {benchmark.publications.manual_review} публикации.</p>
     </details>}
+    <TriggerBenchmarkPanel />
   </section>
 }
 
