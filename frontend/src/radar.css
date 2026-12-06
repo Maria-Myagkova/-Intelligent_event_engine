@@ -96,7 +96,6 @@
   #radar-manager .rm-case-action {border-left:4px solid var(--orange);margin-bottom:16px}
   #radar-manager .rm-case-action h2 {margin-top:6px}
   #radar-manager .rm-case-action p {line-height:1.55;margin-top:8px}
-  #radar-manager .rm-case-action .rm-case-timing {font-size:var(--label-size);color:var(--muted)}
   #radar-manager .rm-case-action .rm-inline {margin-top:18px;gap:9px}
   #radar-manager .rm-case-outcome {display:grid;justify-items:start;gap:8px;margin-bottom:16px;padding:clamp(16px,2.2vw,24px);background:var(--mint)}
   #radar-manager .rm-case-outcome p {white-space:pre-wrap;overflow-wrap:anywhere}
@@ -586,8 +585,8 @@
     border-radius: var(--radius-large) var(--radius-large) 0 0;
   }
 }
-.rm-products { display: grid; gap: .8rem; margin-block: 1rem; padding-left: 1.5rem; }
-.rm-products li p { margin: .25rem 0; }
+.rm-product-suggestion { margin-block: 1rem; }
+.rm-product-suggestion p { margin-block: .4rem; }
 #radar-manager .rm-company-history > summary {cursor:pointer}
 #radar-manager .rm-history-content {display:grid;gap:14px;margin-top:14px;min-width:0;overflow-wrap:anywhere}
 #radar-manager .rm-history-content .rm-meta {font-size:var(--caption-size)}

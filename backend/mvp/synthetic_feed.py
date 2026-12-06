@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException
 
 from .domain import Company, Event, MSK
+from .product_signals import RISK_CHECKS, archive_options
 from .rules import action
 from .store import card
 from .synthetic import Dataset, get_dataset
@@ -58,21 +59,25 @@ class SyntheticFeed:
             notes=[] if confirmed else ['В архиве наблюдение помечено как кандидат.'],
             facts=evidence, method='Сохранённое наблюдение из модельного архива',
         )
-        result = card(event, cutoff, {}, today=self.as_of)
+        result = card(event, cutoff, {}, today=date.fromisoformat(cutoff), allow_products=False)
         result.update(
             trigger_id=trigger.id, inn=None, synthetic_company_id=company_id, provenance='synthetic_dataset',
             identity={'status': 'synthetic', 'company': {'name': company_id}, 'evidence': []},
             display_facts=[{'label': name, 'value': value} for name, value in evidence.items()],
         )
-        if confirmed and trigger.route in ('risk', 'opportunity') and not result['action']:
-            risk = trigger.route == 'risk'
-            label = 'Проверить риск компании' if risk else 'Проверить потребность в финансировании'
-            generated = action(
-                trigger.id, trigger.name, 'Подтверждённое наблюдение в модельном архиве.',
-                f'{label} в учебном сценарии.', risk=risk,
-            )
-            generated['rule']['product'] = label
-            result['action'] = generated
+        if confirmed and not result['action']:
+            reason = f'В учебном срезе наблюдался триггер {trigger.id}.'
+            products = archive_options(trigger.id, reason)
+            if products:
+                result['action'] = action(
+                    trigger.id, trigger.name, reason, products[0]['check'], products, kind='hypothesis',
+                )
+            elif trigger.route == 'risk':
+                check = RISK_CHECKS.get(trigger.family, 'Сверить факт, дату и влияние на действующие проекты.')
+                result['action'] = action(trigger.id, trigger.name, reason, check, kind='risk', headline=trigger.name)
+            elif trigger.route == 'opportunity':
+                check = 'Уточнить связь найма с новым проектом и графиком заказов.'
+                result['action'] = action(trigger.id, trigger.name, reason, check, kind='clarify')
         return result
 
     def detail(self, key: str):
@@ -124,17 +129,13 @@ def combined_card(row):
     """Use neutral display labels while preserving the original provenance and company ID."""
     if not row.get('synthetic_company_id'):
         return row
-    row['source']['name'] = 'Архив наблюдений'
-    row['description'] = f'{row["title"]}. Запись из архива наблюдений по компании {row["subject"]}.'
+    row['source']['name'] = 'Синтетический архив'
+    row['description'] = f'{row["title"]}. Учебное наблюдение по компании {row["subject"]}.'
     row['display_facts'][0]['label'] = 'Дата среза'
     row['display_facts'][1]['label'] = 'Дата наблюдения'
     row['display_facts'] = row['display_facts'][:2]
     if row['review_reasons']:
         row['review_reasons'] = ['Наблюдение требует проверки.']
-    if row['action'] and not row['action']['products']:
-        row['action']['why'] = 'В архиве сохранено наблюдение по этому триггеру.'
-        next_step = row['action']['rule']['product'] + ' и сверить исходное наблюдение.'
-        row['action']['next'] = row['action']['rule']['checks'] = next_step
     return row
 
 

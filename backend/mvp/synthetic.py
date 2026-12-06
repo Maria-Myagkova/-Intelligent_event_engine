@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from .portfolio import archive_cutoffs, archive_portfolio
 from .priority import scorer_session, scoring_directory
 
 if TYPE_CHECKING:
@@ -154,6 +155,26 @@ def replay_context(directory: str):
                 raise ValueError('The sample news must be synthetic')
             news.setdefault(row['company_id'], []).append(row)
     return outcomes, news
+
+
+@router.get('/{company_id}/products')
+def company_products(company_id: str, directory: Annotated[str, Depends(scoring_directory)]):
+    dataset = get_dataset(directory)
+    if (index := dataset.companies.get(company_id.upper())) is None:
+        raise HTTPException(404, 'Учебная компания не найдена')
+
+    from psb_signals.compact import forecast_panel
+    from psb_signals.panel import Panel, feature_context
+
+    panel = Panel(**{field.name: getattr(dataset.panel, field.name)[index:index + 1] for field in fields(Panel)})
+    with scorer_session(directory) as scorer:
+        if scorer.base_ids != dataset.trigger_ids:
+            raise HTTPException(503, 'Каталог датасета не совпадает с пакетом моделей')
+        scores = forecast_panel(scorer.forecast, panel, feature_context(panel), scorer.triggers)[0]
+        cutoffs = archive_cutoffs(directory)
+        if set(cutoffs) != set(scorer.base_ids) or any(not 0 < value <= 1 for value in cutoffs.values()):
+            raise ValueError('The product forecast thresholds do not match the model catalog')
+        return archive_portfolio(panel, 0, scorer.triggers, scores, cutoffs)
 
 
 @router.get('/{company_id}')

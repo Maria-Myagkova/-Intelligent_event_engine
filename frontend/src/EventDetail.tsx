@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { api, sourceUrl } from './api'
 import { Badge } from './Radar'
 import { PublicationMl } from './MlResults'
-import { actionFor, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
+import { actionFor, actionHeading, actionKindLabels, eventName, formatDay, formatStamp, laneLabels, loadEvent, radarLink } from './radarData'
 import type { EventCard, ManagerAction, Proof } from './radarData'
 import type { CompletedWork, EventWork } from './eventWork'
 
@@ -61,7 +61,8 @@ function ShareDialog({ event, action }: {
   const note = [
     `${event.subject}${event.inn ? ' · ИНН ' + event.inn : ''}`,
     eventName(event),
-    action && `${action.rule.product}. ${action.next}\n${action.importance} важность. ${action.urgency}.\n${action.rule.id} — ${action.rule.name}`,
+    action && [`${actionKindLabels[action.kind]}. ${actionHeading(action)}`, action.products[0]?.condition, action.next, `${action.importance} важность. ${action.urgency}.`,
+      event.trigger_id && `${event.trigger_id} — ${action.rule.name}`].filter(Boolean).join('\n'),
     event.description,
     [event.source.name, event.source.published_at && formatStamp(event.source.published_at), sourceUrl(event.source.url)].filter(Boolean).join(' · '),
     link,
@@ -124,8 +125,8 @@ function Sources({ event, action, refresh }: { event: EventCard; action: Manager
     <SourceLink url={source.url} label={sourceLabel} />
     {source.record_url && event.inn && <p className="rm-meta">Для поиска в реестре используйте ИНН {event.inn}.</p>}
     {action && <div className="rm-proof-rules">
-      <h3>Сработавший триггер</h3>
-      <ul><li><Badge>{action.rule.id}</Badge><div>{action.rule.name}<p className="rm-meta">{action.why}</p></div></li></ul>
+      <h3>{event.trigger_id ? 'Сработавший триггер' : 'Основание для рекомендации'}</h3>
+      <ul><li>{event.trigger_id && <Badge>{event.trigger_id}</Badge>}<div>{action.rule.name}<p className="rm-meta">{action.why}</p></div></li></ul>
     </div>}
     {event.display_facts.length > 0 && <SourceFacts facts={event.display_facts} />}
     {(extraProofs.length > 0 || extraRelease) && <details>
@@ -400,7 +401,7 @@ function EventDetailBody({ id, work, onWorkChange }: {
     <header className="rm-title rm-case-title">
       <div className="rm-pills">
         {action ? <>
-          <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{action.kind === 'risk' ? 'Риск' : 'Продукт'}</Badge>
+          <Badge tone={action.kind === 'risk' ? 'risk' : undefined}>{actionKindLabels[action.kind]}</Badge>
           <Badge tone={action.urgent ? 'warm' : undefined}>{action.urgency}</Badge>
           <Badge>{action.importance} важность</Badge>
         </> : <Badge tone={event.lane === 'review' ? 'warm' : undefined}>{laneLabels[event.lane]}</Badge>}
@@ -411,24 +412,26 @@ function EventDetailBody({ id, work, onWorkChange }: {
     </header>
     {completed && <WorkOutcome work={work} onReopen={() => onWorkChange({ status: 'active' })} />}
     <section className="rm-panel rm-case-action" aria-labelledby="action-title">
-      <span className="rm-meta">{action?.kind === 'offer' ? 'Что предложить' : 'Следующий шаг'}</span>
-      <h2 id="action-title">{action?.kind === 'risk' ? 'Проверить риск компании'
-        : action?.rule.product ?? (event.lane === 'review' ? 'Уточнить событие и реквизиты'
-          : event.lane === 'market' ? 'Оценить применимость публикации' : 'Проверить основания для предложения')}</h2>
+      <span className="rm-meta">{action?.kind === 'offer' ? 'Продукт к обсуждению'
+        : action?.kind === 'hypothesis' ? 'Продукт при подтверждении потребности' : 'Следующий шаг'}</span>
+      <h2 id="action-title">{action ? actionHeading(action)
+        : event.lane === 'review' ? 'Уточнить событие и реквизиты'
+          : event.lane === 'market' ? 'Оценить применимость публикации' : 'Предложение не сформировано'}</h2>
       {action
-        ? <p>{action.next}</p>
+        ? !action.products.length && action.next.replace(/\.$/, '') !== actionHeading(action) && <p>{action.next}</p>
         : event.review_reasons.length > 0
           ? <ul className="rm-review-reasons">{event.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           : <p>{event.lane === 'market' ? 'Сверьте условия, отрасль и круг компаний, к которым относится публикация.'
-            : 'Откройте источник и проверьте, достаточно ли данных для продуктового правила.'}</p>}
+            : 'В карточке недостаточно фактов о потребности в продукте.'}</p>}
       {action?.context_evidence && <SourceLink url={action.context_evidence.url}
         label={`Подтверждение финансирования · ${action.context_evidence.source}`} />}
-      {action?.products.length ? <ol className="rm-products">
-        {action.products.map(product => <li key={product.id}>
-          <strong>{product.name}</strong><p>{product.reason}</p>
-          <p className="rm-meta">{product.check}</p><SourceLink url={product.url} label="Условия продукта ПСБ" />
-        </li>)}
-      </ol> : action?.kind === 'risk' && <p className="rm-case-timing">{action.rule.product}.</p>}
+      {action?.products.map(product => <div key={product.id} className="rm-product-suggestion">
+        {product.name !== actionHeading(action) && <h3>{product.name}</h3>}
+        <p>{product.reason}</p>
+        {product.condition && <p><strong>Когда подходит</strong> {product.condition}</p>}
+        <p className="rm-meta">{product.check}</p>
+        <SourceLink url={product.url} label="Условия продукта ПСБ" />
+      </div>)}
       <div className="rm-inline">
         {!completed && <button type="button" className={active ? 'rm-secondary' : 'rm-primary'}
           onClick={() => onWorkChange(active ? null : { status: 'active' })}>
@@ -436,6 +439,7 @@ function EventDetailBody({ id, work, onWorkChange }: {
         </button>}
         {!completed && <CompletionForm event={event} title={title} onComplete={onWorkChange} />}
         <ShareDialog event={event} action={action} />
+        {event.inn && <a className="rm-secondary" href={radarLink('products', event.inn)}>Продукты по компании</a>}
       </div>
     </section>
     <PublicationMl event={event} />

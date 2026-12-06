@@ -110,3 +110,12 @@ def test_compact_replay_matches_archived_score(configured_scoring, tmp_path):
         assert len(result["triggers"]) == 113
         assert {t["forecast_model"] for t in result["triggers"]} == {"shared_lightgbm"}
         assert {route: row["score_1_100"] for route, row in result["priority"].items()} == item["archived_scores"]
+        response = client.get(f'{base}/{item["company_id"]}/products')
+        assert response.status_code == 200
+        portfolio = response.json()
+        assert portfolio["provenance"] == "synthetic_dataset"
+        assert portfolio["as_of"] == result["as_of"]
+        assert "outcomes" not in portfolio
+        products = portfolio["products"]
+        assert len(products) <= 3 and len(products) == len({row["id"] for row in products})
+        assert all(row["model_score"] >= row["threshold"] for row in portfolio["forecasts"])

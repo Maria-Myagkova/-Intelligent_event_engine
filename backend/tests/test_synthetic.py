@@ -88,6 +88,7 @@ def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, 
         assert client.get(path, params={**query, 'since': '2026-11-29T21:00:00Z'}).json()['total'] == 1
         row = data['items'][0]
         assert row['synthetic_company_id'] == company and row['inn'] is None
+        assert row['action']['kind'] == 'hypothesis'
         assert row['action']['products'][0]['id'] == 'contract'
         assert client.get(f'{path}/{row["id"]}').status_code == 404
         assert client.get(f'{path}/{row["id"]}', params=query).json() == row
@@ -103,7 +104,7 @@ def test_synthetic_mode_uses_radar_cards_and_keeps_real_data_separate(tmp_path, 
         next_page = client.get(path, params={**mixed, 'offset': 1}).json()
         archived = next_page['items'][0]
         assert archived['id'] == row['id']
-        assert archived['source']['name'] == 'Архив наблюдений'
+        assert archived['source']['name'] == 'Синтетический архив'
         assert archived['provenance'] == 'synthetic_dataset'
         assert client.get(f'{path}/{row["id"]}', params={'mode': 'mixed'}).json() == archived
         assert client.get(path, params={**mixed, 'query': 'пилота'}).json()['total'] == 1

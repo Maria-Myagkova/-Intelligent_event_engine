@@ -84,6 +84,7 @@ export const eventLabels: Record<string, string> = {
   tax_debt_change: 'Изменилась задолженность по срезам',
   court_review: 'Сообщение о суде',
   bankruptcy_review: 'Сообщение о банкротстве',
+  telegram_news_review: 'Публикация Telegram',
   contract_signed: 'Подписан контракт',
   contract_cancelled: 'Расторгнут контракт',
   tender_awarded: 'Компания выиграла закупку',
@@ -204,12 +205,15 @@ export async function loadEvent(id: string, signal: AbortSignal): Promise<EventC
   }
 }
 
-export type Recommendation = { id: string; name: string; url: string; priority: number; reason: string; check: string }
+export type Recommendation = { id: string; name: string; url: string; priority: number; reason: string; check: string; condition?: string }
+export const actionKindLabels = { risk: 'Риск', offer: 'Продукт', hypothesis: 'Гипотеза', clarify: 'Уточнение' } as const
 export type ManagerAction = {
   rule: { id: string; name: string; product: string; checks: string }
-  kind: 'risk' | 'offer'; importance: 'Высокая' | 'Средняя'; urgency: string; urgent: boolean
+  headline?: string
+  kind: keyof typeof actionKindLabels; importance: 'Высокая' | 'Средняя'; urgency: string; urgent: boolean
   next: string; why: string; products: Recommendation[]
   context_evidence?: { url: string; source: string }
 }
 
 export const actionFor = (event: EventCard) => event.action ?? null
+export const actionHeading = (action: ManagerAction) => action.headline || action.rule.product

@@ -13,6 +13,7 @@ import httpx
 from .company_check import check_company
 from .domain import Company, Event, MSK, iso_day, signature
 from .public_feeds import collect_naurr, public_directory, resolve_directory_company
+from .public_telegram import configured_channels, source_name, sync_channel
 from .sources import (
     BY_INN, MATERIALS, NEWS_SOURCES, PROGRAMS, RSS_SOURCES, TENDERS, article_record,
     annual_financial_events, annual_registry_events, cache_fns_archive, contract_events, date_in_text, debt_appearances, debt_changes, debt_elements,
@@ -57,6 +58,10 @@ def add_seeds(store):
     for row in fixtures["articles"]:
         if event := news_event(row, current):
             seed_events.append(event)
+    seed_events.extend(
+        Event(kind="telegram_news_review", stage="review", scope="market", **row)
+        for row in fixtures["telegram_news"]
+    )
     for row in fixtures["support"]:
         if row["inn"] in current:
             seed_events.extend(choose_support(support_events(row["records"], current[row["inn"]])))
@@ -319,6 +324,8 @@ class Collector:
             OFFENCES_JOB: (86400, partial(self.annual_registry, name=OFFENCES_JOB, dataset='taxoffence')),
             "СпросРадар · Закупки": (3600, self.procurements),
             "ЦРБП · Программы": (21600, self.programs),
+            **{source_name(channel): (300, partial(sync_channel, store=self.store, channel=channel))
+               for channel in configured_channels()},
             **{f"Новости · {name}": (1800, partial(self.news, name=name, url=url, prefix=prefix))
                for name, url, prefix in NEWS_SOURCES},
             **{f"RSS · {name}": (1800, partial(self.rss, name=name, url=url)) for name, url in RSS_SOURCES},
